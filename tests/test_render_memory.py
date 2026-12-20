@@ -29,6 +29,8 @@ class RenderMemoryTests(unittest.TestCase):
                         "-f", "lavfi", "-i", "color=c=green:s=48x96:r=60:d=2",
                         "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=4",
                         "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]", "-map", "2:a",
+                        "-metadata", "title=private-recording", "-metadata", "location=+01.0000+001.0000/",
+                        "-metadata:s:v", "handler_name=private-camera", "-metadata:s:a", "handler_name=private-mic",
                         "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac", str(self.video)], check=True)
         self.image = self.root / "image.png"
         Image.new("RGB", (48, 96), "red").save(self.image)
@@ -40,6 +42,20 @@ class RenderMemoryTests(unittest.TestCase):
         return {"plan": asdict(EditPlan(1, 1, tuple(scenes))),
                 "assets": [{"id": source.id, "metadata": json.dumps(asdict(source))} for source in self.sources],
                 "music": {"id": "off", "level": .2}}
+
+    def test_output_omits_original_titles_locations_and_track_names(self):
+        with av.open(str(self.video)) as source:
+            self.assertEqual(source.metadata["title"], "private-recording")
+            self.assertIn("location", source.metadata)
+            self.assertEqual(source.streams.video[0].metadata["handler_name"], "private-camera")
+            self.assertEqual(source.streams.audio[0].metadata["handler_name"], "private-mic")
+        scenes = [Scene("a", "video", "video", True, start_frame=0, end_frame=30)]
+        result = render(self.snapshot(scenes), self.paths, self.root / "work", FFMPEG, lambda: True, lambda _: None, 60)
+        with av.open(str(result)) as output:
+            self.assertNotIn("title", output.metadata)
+            self.assertNotIn("location", output.metadata)
+            for stream in output.streams:
+                self.assertNotIn("private-", stream.metadata.get("handler_name", ""))
 
     def test_uneven_scene_boundaries_preserve_frames_pts_padding_and_sound(self):
         scenes = [Scene("a", "video", "video", True, start_frame=30, end_frame=61),

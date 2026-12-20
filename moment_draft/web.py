@@ -79,7 +79,7 @@ def create_app(projects):
 
     @app.get("/static/<name>")
     def static_file(name):
-        if name not in {"app.js", "style.css"}:
+        if name not in {"app.js", "style.css", "ferry.webp"}:
             raise Problem("見つかりません。", 404)
         return send_from_directory(static, name)
 

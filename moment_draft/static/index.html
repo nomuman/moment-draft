@@ -3,54 +3,112 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>moment draft</title>
+  <title>moment draft · 写真と動画の編集</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <header><a href="/" class="wordmark">moment draft</a><span>写真と動画から、その日の一本へ。</span></header>
+  <header>
+    <div class="bar">
+      <span class="wordmark" lang="en">
+        <svg width="30" height="26" viewBox="0 0 30 26" fill="currentColor" aria-hidden="true">
+          <path d="M0 2h7v22H0zm11 0h7v22h-7z"/><path d="M22 2h7v22h-7z" fill="#bb502b"/>
+        </svg>
+        <span>moment <i>draft</i></span>
+      </span>
+      <span class="trial">試用版</span>
+      <details id="library" hidden>
+        <summary>作品一覧 <span id="project-count"></span></summary>
+        <div class="library-sheet">
+          <button id="new-project" class="secondary" type="button">新しい作品を始める</button>
+          <nav id="projects" aria-label="このブラウザの作品"></nav>
+          <p class="hint">作品を開くには、このブラウザのCookieが必要です。削除すると元の作品を開けません。</p>
+        </div>
+      </details>
+    </div>
+  </header>
   <main>
-    <aside>
-      <button id="new-project" type="button">新しい作品</button>
-      <h2>このブラウザの作品</h2>
-      <nav id="projects" aria-label="保存した作品"></nav>
-      <p class="hint">同じブラウザで続きを編集できます。Cookieを削除すると、作品に戻れなくなります。</p>
-    </aside>
-    <article>
-      <section class="intro">
-        <h1>残したい時間を、短い一本に。</h1>
-        <p>写真と動画を選ぶと、約60秒を目安に初案を作ります。<br>場面を選び直して、あなたの記憶に近づけてください。</p>
-        <p id="expiry" class="retention">素材・完成動画は作品の作成から7日間保存します。編集による延長はありません。この試用版の暫定設定です。</p>
-        <label class="file-button" for="files">写真・動画を選ぶ</label>
-        <input id="files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,.mov,.m4v" multiple>
-        <p class="hint">100点まで・1点8GiBまで・合計20GiBまで。JPEG / PNG / WebP / SDRのMP4・MOV。縦素材は余白を付けて収めます。</p>
-      </section>
-      <p id="notice" role="status" aria-live="polite"></p>
-      <section id="output-section" hidden>
-        <div class="section-heading"><h2>いまの一本</h2><span id="output-version"></span></div>
-        <p id="output-status" role="status"></p>
-        <video id="output" controls playsinline hidden></video>
-        <div id="jobs"></div>
-        <a id="download" class="file-button" hidden>同じMP4をダウンロード</a>
-        <p class="hint">試用の画質は720p・30fps・横長16:9です。プレビューとダウンロードは同じ動画です。</p>
-      </section>
-      <section id="editor" hidden>
-        <div class="section-heading"><h2>場面を選ぶ</h2><span id="duration"></span></div>
-        <p class="hint">写真は3秒、動画は約6秒ずつ、素材の時間順に候補を作っています。表情や会話の内容は判定していません。短い素材を繰り返して60秒に延ばすことはありません。</p>
-        <div class="music-control"><label for="music">BGM</label><select id="music"></select><p id="music-description" class="hint"></p><p class="hint">元の音に小さく重ねます。オリジナル音源・第三者のサンプル不使用・CC0-1.0。曲の選択も編集内容に保存されます。</p></div>
-        <div class="actions"><button id="render" type="button">この内容で動画を作る</button><button id="draft" class="secondary" type="button">全素材から初案を作り直す</button></div>
-        <p id="new-assets" class="hint" hidden>追加した素材も候補に入りました。各場面で差し替えるか、「全素材から初案を作り直す」で使えます。作り直すと場面の選択・前後調整が置き換わります。</p>
-        <button id="reload-edit" class="secondary" type="button" hidden>入力中の変更を破棄して最新内容を読み直す</button>
-        <div id="scenes"></div>
-        <button id="retry-thumbnails" class="secondary" type="button" hidden>表示できなかった画像を再確認</button>
-      </section>
-      <section id="upload-section" hidden>
-        <details id="upload-details" open><summary>素材 <span id="upload-summary"></span></summary>
-        <p class="hint">送信途中で閉じた場合は、同じ原本を選び直すと確認済みの位置から続けます。読めなかった素材は、ほかの素材の初案作成を妨げません。</p>
-        <div id="assets"></div></details>
-      </section>
-    </article>
+    <section class="intro" id="intro">
+      <div class="intro-copy">
+        <h1 id="title">写真と動画を、<br>短い一本に。</h1>
+        <p class="lead">写真は3秒、動画は約6秒ずつ。最長60秒の初案から、使う場面や長さ、BGMを調整できます。</p>
+        <div class="chooser">
+          <label class="file-button" for="files">
+            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M10 2v16M2 10h16"/></svg>
+            <span id="choose-label">写真・動画を選ぶ</span>
+          </label>
+          <input id="files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,.mov,.m4v" multiple disabled aria-describedby="formats">
+          <span class="drag-label">ここにドロップもできます</span>
+        </div>
+        <p id="formats" class="hint">JPEG・PNG・WebP ／ SDRのMP4・MOV・M4V</p>
+        <p id="limits" class="hint" role="status">保存先を確認しています…</p>
+      </div>
+      <div class="print">
+        <img src="/static/ferry.webp" alt="" width="1200" height="800" fetchpriority="high">
+      </div>
+    </section>
+    <p id="notice" role="status" aria-live="polite" tabindex="-1"></p>
+    <button id="reconnect" type="button" class="secondary" hidden>接続し直す</button>
+    <section id="selection" hidden>
+      <div class="section-heading">
+        <h2 tabindex="-1" id="selection-title">送信前の確認</h2>
+        <span id="selection-summary" role="status"></span>
+      </div>
+      <p class="hint">まだ送信していません。使わない素材はここで外せます。</p>
+      <ul id="staged"></ul>
+    </section>
+    <section class="storage" aria-labelledby="storage-title">
+      <h2 id="storage-title">素材の保存</h2>
+      <div>
+        <p id="privacy">選んだだけでは送信されません。送信すると、ファイル名や位置情報を含む場合がある原本をこのサービスに保存します。</p>
+        <p id="expiry"></p>
+        <p id="cookie" class="hint">同じブラウザで続きを編集できます。Cookieを消すと作品に戻れません。</p>
+        <div class="actions" id="send-actions" hidden>
+          <button type="button" id="send" aria-describedby="privacy expiry">送信して初案を作る</button>
+          <button type="button" id="clear" class="secondary">選択を取り消す</button>
+        </div>
+      </div>
+    </section>
+    <section id="upload-section" hidden>
+      <details id="upload-details" open>
+        <summary>送信した素材 <span id="upload-summary"></span></summary>
+        <p class="hint">送信が途切れたときは、同じ原本を選んで送信すると途中から再開できます。確認できた素材だけで初案を作ります。</p>
+        <div id="assets"></div>
+      </details>
+      <button id="resume-draft" type="button" hidden>初案の作成を再試行</button>
+    </section>
+    <section id="output-section" hidden>
+      <div class="section-heading"><h2 id="output-title" tabindex="-1">プレビュー</h2><span id="output-version"></span></div>
+      <p id="output-status" role="status"></p>
+      <video id="output" controls playsinline hidden aria-label="完成した動画"></video>
+      <div id="jobs"></div>
+      <div class="export">
+        <a id="download" class="file-button" hidden>MP4を保存</a>
+        <p class="hint">横長16:9・720p・30fps。縦の素材には余白が付きます。</p>
+      </div>
+    </section>
+    <section id="editor" hidden>
+      <div class="section-heading"><h2>場面と音楽</h2><span id="duration"></span></div>
+      <p class="hint">順番は素材を追加した順です。チェックを外すと、その場面を動画から省けます。</p>
+      <div class="music-control">
+        <label for="music">BGM</label>
+        <select id="music"></select>
+        <p id="music-description" class="hint"></p>
+      </div>
+      <p id="new-assets" class="hint" hidden>追加した素材は、各場面の差し替え候補に入っています。全体を選び直すには「初案を作り直す」を使います。</p>
+      <p id="edit-status" role="status"></p>
+      <button id="reload-edit" class="secondary" type="button" hidden>未保存の変更を破棄して読み直す</button>
+      <div id="scenes"></div>
+      <button id="retry-thumbnails" class="secondary" type="button" hidden>表示できなかった画像を再確認</button>
+      <div class="actions">
+        <button id="render" type="button">この内容で動画を作る</button>
+        <button id="draft" class="secondary" type="button">初案を作り直す</button>
+      </div>
+    </section>
   </main>
-  <footer>素材はこのサービスの保存先に送信されます。外部のAIサービスには送信しません。</footer>
+  <footer>
+    <span>素材は外部のAIサービスに送信しません。</span>
+    <span>BGMはオリジナル音源です（CC0-1.0）。</span>
+  </footer>
 </body>
 </html>

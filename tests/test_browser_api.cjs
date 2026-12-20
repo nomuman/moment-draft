@@ -61,3 +61,48 @@ test("successful JSON responses remain available to callers", async () => {
   }));
   assert.equal((await api("/api/projects")).offset, 8388608);
 });
+
+function clientRules() {
+  const context = vm.createContext({});
+  vm.runInContext(source.slice(0, source.indexOf("async function api(")), context);
+  return context;
+}
+
+const limits = { max_assets: 2, asset_bytes: 8, project_bytes: 12 };
+const clip = { name: "clip.mov", size: 6, type: "video/quicktime" };
+
+test("each original resumes at most one incomplete asset, even with matching names and sizes", () => {
+  const { planUploads } = clientRules();
+  const first = { ...clip, state: "receiving", id: "one" };
+  const items = planUploads([clip, { ...clip }], [first], limits);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].resume, first);
+  assert.equal(items[1].resume, undefined);
+  assert.notEqual(items[0].file, items[1].file);
+});
+
+test("reserved space counts once on resume and complete assets still occupy slots", () => {
+  const { planUploads } = clientRules();
+  const assets = [{ ...clip, state: "ready" }, { ...clip, state: "receiving" }];
+  assert.equal(planUploads([clip], assets, limits)[0].resume, assets[1]);
+  assert.throws(() => planUploads([clip, clip], assets, limits), /2点/);
+  assert.throws(() => planUploads([{ ...clip, size: 7 }], [assets[0]], limits), /12 B/);
+});
+
+test("unsupported files, empty inputs, invalid names and oversized files are declined before sending", () => {
+  const { planUploads } = clientRules();
+  for (const override of [{ name: "notes.txt", type: "text/plain" }, { size: 0 }, { name: "a\nb.mp4" }, { size: 9 }]) {
+    assert.throws(() => planUploads([{ ...clip, ...override }], [], limits));
+  }
+  assert.equal(planUploads([{ ...clip, type: "" }], [], limits).length, 1);
+});
+
+test("empty or rounded-away trim intervals never turn into edits", () => {
+  const { trimFrames } = clientRules();
+  for (const range of [["", "1"], ["0", ""], ["2", "1"], ["0", "2.04"], ["0.1", "0.11"], ["-0.01", "1"]]) {
+    assert.throws(() => trimFrames(...range, 60), /秒/);
+  }
+  const change = trimFrames("0.17", "1.97", 59);
+  assert.equal(change.start_frame, 5);
+  assert.equal(change.end_frame, 59);
+});

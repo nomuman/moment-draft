@@ -15,6 +15,7 @@ moment_draft/static/**
 !moment_draft/static/*.html
 !moment_draft/static/*.css
 !moment_draft/static/*.js
+!moment_draft/static/ferry.webp
 moment_draft/static/*/**
 **/__pycache__/
 **/*.pyc
