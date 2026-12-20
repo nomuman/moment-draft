@@ -80,7 +80,7 @@ class AdmissionTests(unittest.TestCase):
 
     def test_no_session_or_private_bootstrap_before_admission(self):
         self.assertIn("アクセスコード".encode(), self.client.get("/", base_url=ORIGIN, buffered=True).data)
-        for route in ("/api/session", "/api/projects", "/static/app.js"):
+        for route in ("/api/session", "/api/projects", "/static/app.js", "/static/ferry.webp"):
             self.assertEqual(self.client.get(route, base_url=ORIGIN).status_code, 401)
         self.assertEqual(self.projects.db.execute("SELECT count(*) FROM sessions").fetchone()[0], 0)
 

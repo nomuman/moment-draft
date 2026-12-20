@@ -18,6 +18,8 @@ reports/
 *.mov
 *.mp4
 *.webm
+*.[wW][eE][bB][pP]
+!/moment_draft/static/ferry.webp
 *.m4v
 *.mp3
 *.wav
