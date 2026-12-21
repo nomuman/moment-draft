@@ -19,6 +19,24 @@ class Cancelled(Exception):
     pass
 
 
+def check_ffmpeg(executable):
+    def inspect(*args):
+        try:
+            result = subprocess.run([executable, "-hide_banner", "-nostdin", *args],
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    timeout=5, check=True)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError("FFmpegを起動できません。MOMENT_FFMPEG に実行ファイルを指定してください。") from exc
+        return result.stdout.decode("utf-8", "replace")
+
+    if "-movie_timescale" not in inspect("-h", "muxer=mp4"):
+        raise ValueError("FFmpegが -movie_timescale に対応していません。FFmpegを更新してください。")
+    encoders = {fields[1] for line in inspect("-encoders").splitlines() if len(fields := line.split()) > 1}
+    missing = sorted({"libx264", "aac"} - encoders)
+    if missing:
+        raise ValueError("次のエンコーダーを含むFFmpegを指定してください: " + ", ".join(missing))
+
+
 def probe(path, source_id, name):
     with path.open("rb") as handle:
         header = handle.read(32)

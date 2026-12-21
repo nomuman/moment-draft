@@ -108,7 +108,7 @@ def evaluate(env: dict[str, str], mode: str) -> list[Check]:
 
     executable = env.get("MOMENT_FFMPEG", "ffmpeg")
     resolved = shutil.which(executable)
-    ffmpeg_detail = "Configured FFmpeg path is executable" if resolved else "MOMENT_FFMPEG is not executable"
+    ffmpeg_detail = "FFmpeg is executable. The server checks encoder and MP4 support on startup." if resolved else "MOMENT_FFMPEG is not executable"
     checks.append(Check("ffmpeg", "pass" if resolved else "fail", ffmpeg_detail))
 
     data_dir = Path(env.get("MOMENT_DATA_DIR", ".local/service-data"))

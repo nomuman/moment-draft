@@ -24,6 +24,24 @@ from moment_draft.projects import Projects
 
 
 class ProcessTests(unittest.TestCase):
+    def test_unsupported_ffmpeg_stops_before_opening_storage_but_allows_cleanup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data = root / "data"
+            fake = root / "ffmpeg"
+            fake.write_text("#!/bin/sh\necho 'Muxer mp4 [MP4]'\n")
+            fake.chmod(0o700)
+            env = {**os.environ, "MOMENT_FFMPEG": str(fake), "MOMENT_DATA_DIR": str(data),
+                   "MOMENT_HOST": "127.0.0.1", "MOMENT_PORT": "8770", "MOMENT_ORIGIN": "http://127.0.0.1:8770"}
+            command = [sys.executable, "-m", "moment_draft"]
+            result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=6)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("movie_timescale", result.stderr)
+            self.assertNotIn(temporary, result.stderr)
+            self.assertFalse(data.exists())
+            cleanup = subprocess.run([*command, "cleanup"], env=env, capture_output=True, text=True, timeout=6, check=True)
+            self.assertTrue(json.loads(cleanup.stdout)["dry_run"])
+
     def test_shutdown_releases_stalled_playback_and_download_before_restart(self):
         for host, shutdown_signal in itertools.product(("localhost", "127.0.0.1"), (signal.SIGINT, signal.SIGTERM)):
             with self.subTest(host=host, signal=shutdown_signal), tempfile.TemporaryDirectory() as temporary:

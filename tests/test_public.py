@@ -161,7 +161,12 @@ class PublicStartupTests(unittest.TestCase):
         env = {"MOMENT_PUBLIC_TRIAL": "1", "MOMENT_ORIGIN": ORIGIN,
                "MOMENT_ACCESS_CODE": CODE, "MOMENT_TRUSTED_PROXY": "127.0.0.1"}
         projects = Mock()
-        with patch.dict("os.environ", env, clear=True), patch("sys.argv", ["moment_draft"]), patch("moment_draft.__main__.Projects", return_value=projects), patch("moment_draft.__main__.create_app", return_value=Flask(__name__)), patch("moment_draft.__main__.create_server") as create_server:
+        with (patch.dict("os.environ", env, clear=True),
+              patch("sys.argv", ["moment_draft"]),
+              patch("moment_draft.__main__.check_ffmpeg"),
+              patch("moment_draft.__main__.Projects", return_value=projects),
+              patch("moment_draft.__main__.create_app", return_value=Flask(__name__)),
+              patch("moment_draft.__main__.create_server") as create_server):
             with self.assertRaises(RuntimeError):
                 main()
         projects.close.assert_called_once()

@@ -8,7 +8,7 @@
 
 ## 試用版を起動する
 
-Python 3.11 と、libx264・AAC・`-movie_timescale` を使える FFmpeg が必要です。FFmpeg 7.1 で動作を確認しました。`ffmpeg -hide_banner -h muxer=mp4` に `movie_timescale` が出ない場合は、FFmpeg を更新してください。
+Python 3.11 と、libx264・AAC・`-movie_timescale` を使える FFmpeg が必要です。FFmpeg 7.1 で動作を確認しました。起動時にこれらの機能を確認します。複数の FFmpeg がある場合は `MOMENT_FFMPEG` に使う実行ファイルのパスを指定してください。
 
 ```sh
 python3 -m venv .venv
@@ -44,7 +44,7 @@ node --test tests/test_browser_api.cjs
 Chromium と WebKit でも確認するには、Node.js 22 で以下を実行します。短いテスト映像とローカルサービス用の保存先を毎回一時ディレクトリに作ります。通常のサービスと同じく、保存先に10 GiB以上の余裕が必要です。素材の選択だけで書き込みが発生しないこと、2場面の調整、再読み込み、MP4の長さとフレーム数を検査します。
 
 ```sh
-npm install --prefix .local/check --no-save playwright@1.62.1
+npm install --prefix .local/check --no-save playwright@1.65.2
 .local/check/node_modules/.bin/playwright install chromium webkit
 NODE_PATH="$PWD/.local/check/node_modules" node scripts/check_editor.cjs
 NODE_PATH="$PWD/.local/check/node_modules" node scripts/check_intake.cjs

@@ -9,6 +9,7 @@ from waitress.server import MultiSocketServer
 from waitress.wasyncore import ExitNow
 
 from .config import Config
+from .media import check_ffmpeg
 from .projects import Projects
 from .retention import Retention
 from .web import create_app
@@ -38,6 +39,11 @@ def main():
     host = os.environ.get("MOMENT_HOST", "127.0.0.1")
     port = int(os.environ.get("MOMENT_PORT", "8770"))
     config.bind(host, port, os.environ.get("MOMENT_CONTAINER_LOCAL") == "1")
+    if options.command == "serve":
+        try:
+            check_ffmpeg(config.ffmpeg)
+        except ValueError as exc:
+            parser.error(str(exc))
     projects = Projects(config)
     if options.command == "cleanup":
         try:
