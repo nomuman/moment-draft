@@ -4,9 +4,37 @@
 
 たとえば、旅先で撮った集合写真は残して、同じ場所を映した3本の動画は1本に絞りたい。最初の案を見てから、使う場面とその前後の長さを選び直せるようにするのが目標です。
 
+この段階では、ブラウザで写真や動画を開き、向きや音を確かめて静止画を切り出せます。動画の編集とMP4の保存は[次の段階](https://github.com/nomuman/moment-draft/pull/2)で加えています。
+
+## ブラウザで読み込みを試す
+
+[読み込みテスト](experiments/intake.html)を直接開くか、次のコマンドで起動して [ローカルの検証画面](http://127.0.0.1:4173/intake.html) を開いてください。
+
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1 --directory experiments
+```
+
+1. 写真や動画を合わせて100点以内で選び、向き、色、動画の音を原本と比べます。
+2. 写真や、動画を止めた位置から確認用のJPEGを切り出せます。
+3. 「検証結果を保存」で、寸法や読み込み時間を記録したJSONをダウンロードします。
+
+通常のJSONでは、元のファイル名、保存日時、ブラウザ情報を省き、素材を選択順の番号で記録します。照合用にこれらを含める場合だけ、保存前にチェックを入れてください。保存後と素材を選び直したときにチェックが外れます。
+
+読み込みテストはブラウザ内で完結します。元の素材や保存したJSONは公開しないでください。[検証記録](docs/validation.md)には、試した形式と点数を記載しています。
+
+### 保存内容を自動で確認する
+
+Node.js 22 で、合成画像と読み込めない素材を使って両方の保存方法を検査します。
+
+```sh
+npm install --prefix .local/check --no-save playwright@1.62.1
+.local/check/node_modules/.bin/playwright install chromium webkit
+NODE_PATH="$PWD/.local/check/node_modules" node scripts/check_intake.cjs
+```
+
 ## 実装を読む
 
-`main` には[製品方針](PRODUCT.md)を置いています。開発中のコードは次の順に積み重ねたプルリクエストで読めます。各リンクはその段階で加えた変更を示します。
+[製品方針](PRODUCT.md)と、各段階で加えた変更をまとめています。5本を合わせたコードは[試作ブランチ](https://github.com/nomuman/moment-draft/tree/feat/service-ready)で確認できます。
 
 | 段階 | 確認する点 |
 | --- | --- |
@@ -15,8 +43,6 @@
 | [保存と再開 #9](https://github.com/nomuman/moment-draft/pull/9) | 編集を中断した後、何を復元するか |
 | [場面候補と音楽 #13](https://github.com/nomuman/moment-draft/pull/13) | 初案をどう組み立て、映像と音を合わせるか |
 | [限定試用の準備 #14](https://github.com/nomuman/moment-draft/pull/14) | 保存期限、試用範囲、コンテナでの動作をどう確かめるか |
-
-5本分のコードをまとめて見るには、[最後の試作ブランチ](https://github.com/nomuman/moment-draft/tree/feat/service-ready)を開いてください。`main` 単体に起動コマンドはありません。
 
 ## 試作で確かめたいこと
 
