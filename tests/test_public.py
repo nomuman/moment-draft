@@ -1,4 +1,5 @@
 import io
+import string
 import tempfile
 import unittest
 from dataclasses import replace
@@ -15,7 +16,7 @@ from moment_draft.config import Config
 from moment_draft.projects import Problem, Projects
 
 
-CODE = "R7xQz2Kp9Wm4Nv8Ts6Yh3Df5Jb1Lc0Ua"
+CODE = string.ascii_letters[:32]
 ORIGIN = "https://trial.example.org"
 
 

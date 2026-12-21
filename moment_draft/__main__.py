@@ -35,16 +35,25 @@ def main():
     parser.add_argument("command", choices=("serve", "cleanup"), nargs="?", default="serve")
     parser.add_argument("--apply", action="store_true", help="期限切れのサービス内コピーを削除する")
     options = parser.parse_args()
-    config = Config.environment().validate()
     host = os.environ.get("MOMENT_HOST", "127.0.0.1")
-    port = int(os.environ.get("MOMENT_PORT", "8770"))
-    config.bind(host, port, os.environ.get("MOMENT_CONTAINER_LOCAL") == "1")
+    try:
+        port = int(os.environ.get("MOMENT_PORT", "8770"))
+    except ValueError:
+        parser.error("MOMENT_PORT は1から65535の整数で指定してください。")
+    try:
+        config = Config.environment()
+        config.bind(host, port, os.environ.get("MOMENT_CONTAINER_LOCAL") == "1")
+    except ValueError as exc:
+        parser.error(str(exc))
     if options.command == "serve":
         try:
             check_ffmpeg(config.ffmpeg)
         except ValueError as exc:
             parser.error(str(exc))
-    projects = Projects(config)
+    try:
+        projects = Projects(config)
+    except OSError:
+        parser.error("MOMENT_DATA_DIR のパス、空き容量、書き込み権限を確認してください。")
     if options.command == "cleanup":
         try:
             print(json.dumps({"dry_run": not options.apply, "expired_projects": projects.cleanup(dry_run=not options.apply)}))

@@ -1,4 +1,7 @@
+import json
 import os
+import string
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -38,21 +41,54 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(self.check()["bind"].status, "pass")
 
     def test_public_config_needs_https_and_admission_and_remains_pending(self):
-        self.env.update({"MOMENT_HOST": "0.0.0.0", "MOMENT_ORIGIN": "https://example.org", "MOMENT_ACCESS_CODE": "R7xQz2Kp9Wm4Nv8Ts6Yh3Df5Jb1Lc0Ua", "MOMENT_PUBLIC_TRIAL": "1", "MOMENT_TRUSTED_PROXY": "127.0.0.1"})
+        self.env.update({
+            "MOMENT_HOST": "0.0.0.0",
+            "MOMENT_ORIGIN": "https://example.org",
+            "MOMENT_ACCESS_CODE": string.ascii_letters[:32],
+            "MOMENT_PUBLIC_TRIAL": "1",
+            "MOMENT_TRUSTED_PROXY": "127.0.0.1",
+        })
         checks = self.check("public")
         self.assertEqual(checks["origin"].status, "pass")
         self.assertEqual(checks["admission"].status, "pass")
         self.assertEqual(checks["live_ingress"].status, "pending")
-        self.assertNotIn("secret-value", repr(checks))
+        self.assertNotIn(self.env["MOMENT_ACCESS_CODE"], repr(checks))
 
     def test_public_mode_cannot_pass_without_runtime_flags_or_with_conflicting_flags(self):
-        self.env.update({"MOMENT_ORIGIN": "https://trial.example.org", "MOMENT_ACCESS_CODE": "R7xQz2Kp9Wm4Nv8Ts6Yh3Df5Jb1Lc0Ua"})
+        self.env.update({"MOMENT_ORIGIN": "https://trial.example.org", "MOMENT_ACCESS_CODE": string.ascii_letters[:32]})
         self.assertEqual(self.check("public")["implementation"].status, "fail")
         self.env.update({"MOMENT_PUBLIC_TRIAL": "1", "MOMENT_TRUSTED_PROXY": "127.0.0.1"})
         self.assertEqual(self.check("public")["implementation"].status, "pass")
         self.assertEqual(self.check("local")["implementation"].status, "fail")
         self.env["MOMENT_CONTAINER_LOCAL"] = "1"
         self.assertEqual(self.check("public")["implementation"].status, "fail")
+
+    def test_invalid_settings_are_not_echoed_by_release_check_or_startup(self):
+        marker = string.ascii_letters[:32]
+        bad_values = {
+            "MOMENT_PORT": marker,
+            "MOMENT_RETENTION_DAYS": marker,
+            "MOMENT_ORIGIN": f"http://127.0.0.1:{marker}",
+            "MOMENT_DATA_DIR": str(Path(self.directory.name) / (marker * 10)),
+        }
+        for name, value in bad_values.items():
+            for command in (["scripts.release_check", "--json"], ["moment_draft", "cleanup"]):
+                with self.subTest(setting=name, command=command[0]):
+                    result = subprocess.run(
+                        [sys.executable, "-m", *command],
+                        env={**self.env, name: value},
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    if command[0] == "scripts.release_check":
+                        self.assertEqual(result.returncode, 1)
+                        checks = json.loads(result.stdout)
+                        self.assertTrue(any(row["status"] == "fail" and name in row["detail"] for row in checks))
+                    else:
+                        self.assertEqual(result.returncode, 2)
+                        self.assertIn(name, result.stderr)
+                    output = result.stdout + result.stderr
+                    self.assertNotIn(marker, output)
+                    self.assertNotIn("Traceback", output)
 
     def test_storage_and_space_fail_closed(self):
         os.chmod(self.directory.name, 0o755)

@@ -30,12 +30,16 @@ class Config:
     trusted_proxy: str = ""
 
     def validate(self):
-        parsed = urlsplit(self.origin)
+        try:
+            parsed = urlsplit(self.origin)
+            origin_port = parsed.port
+        except ValueError:
+            raise ValueError("MOMENT_ORIGIN の URL とポート番号を確認してください。") from None
         if parsed.path or parsed.query or parsed.fragment or parsed.username or parsed.password:
             raise ValueError("MOMENT_ORIGIN は起点だけを指定してください。")
         if self.public_trial:
             hostname = parsed.hostname or ""
-            if (parsed.scheme != "https" or parsed.port is not None
+            if (parsed.scheme != "https" or origin_port is not None
                     or not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", hostname)
                     or self.origin != "https://" + parsed.netloc or parsed.netloc != hostname):
                 raise ValueError("公開試用には正規の HTTPS ドメイン起点が必要です。")
@@ -82,10 +86,17 @@ class Config:
         for flag in ("MOMENT_PUBLIC_TRIAL", "MOMENT_CONTAINER_LOCAL"):
             if environ.get(flag, "0") not in {"0", "1"}:
                 raise ValueError(f"{flag} は0か1で指定してください。")
-        days = int(environ.get("MOMENT_RETENTION_DAYS", "7"))
+        try:
+            days = int(environ.get("MOMENT_RETENTION_DAYS", "7"))
+        except ValueError:
+            days = 0
         if not 1 <= days <= 7:
             raise ValueError("MOMENT_RETENTION_DAYS は1から7で指定してください。")
-        return cls(Path(environ.get("MOMENT_DATA_DIR", ".local/service-data")).resolve(),
+        try:
+            data_dir = Path(environ.get("MOMENT_DATA_DIR", ".local/service-data")).resolve()
+        except (OSError, RuntimeError):
+            raise ValueError("MOMENT_DATA_DIR のパスを確認してください。") from None
+        return cls(data_dir,
                    ffmpeg=environ.get("MOMENT_FFMPEG", "ffmpeg"),
                    origin=environ.get("MOMENT_ORIGIN", "http://127.0.0.1:8770"),
                    retention_seconds=days * 86400,

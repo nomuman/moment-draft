@@ -112,7 +112,10 @@ def evaluate(env: dict[str, str], mode: str) -> list[Check]:
     checks.append(Check("ffmpeg", "pass" if resolved else "fail", ffmpeg_detail))
 
     data_dir = Path(env.get("MOMENT_DATA_DIR", ".local/service-data"))
-    checks.extend(_check_storage(data_dir))
+    try:
+        checks.extend(_check_storage(data_dir))
+    except OSError:
+        checks.append(Check("storage", "fail", "Cannot inspect MOMENT_DATA_DIR. Check the path and permissions."))
     if mode == "public":
         admission = not any(check.name == "implementation" and check.status == "fail" for check in checks)
         admission_detail = "Explicit trial mode, strong admission code, and known proxy are configured" if admission else "Explicit trial mode, strong admission code, and a single known proxy are required"
