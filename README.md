@@ -1,25 +1,36 @@
 # moment-draft
 
-旅行の写真と短い動画から、最長60秒の初案を作るブラウザ編集ツールです。初案を見ながら残す場面を選び、元の音とBGMを重ねてMP4に書き出せます。
+旅の写真と動画を選ぶと、最長60秒の初案ができます。残したい場面だけを選び、動画の前後を切って、元の音にBGMを重ねたMP4を保存できます。
+
+![港の写真を3秒、電車の動画を6秒と2秒に分けて並べた編集画面](docs/editor.png)
+
+港の写真が3秒、電車の動画が8秒で、初案は11秒です。場面2の開始を1秒に、場面3の終了を7.5秒に変えると、合計9.5秒になります。
 
 ## 手元で試す
 
-[試用版の起動手順](https://github.com/nomuman/moment-draft/blob/feat/service-ready/README.md#試用版を起動する)に沿って進めるには、先に試用版のブランチを取得します。Python 3.11とFFmpeg 7.1で動作を確認しています。素材の保存後も10 GiB以上の空きを確保してください。
+[試用版](https://github.com/nomuman/moment-draft/tree/feat/service-ready)は `feat/service-ready` にあります。Python 3.11 と FFmpeg 7.1 を使い、素材を保存した後も10 GiB以上の空きを確保してください。
 
 ```sh
 git clone --single-branch --branch feat/service-ready https://github.com/nomuman/moment-draft.git
 cd moment-draft
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r requirements.txt
+python3 -m moment_draft
 ```
 
-最初は位置情報や人の顔が入っていない素材を使ってください。選択時の確認はブラウザ内で行います。「送信して初案を作る」を押すと、起動したサービスに元のファイルが届きます。
+1. [編集画面](http://127.0.0.1:8770)で写真と動画を合わせて100点まで選びます。選択だけでは送信されません。
+2. 「送信して初案を作る」を押すと、起動したサービスにファイル名と原本が届きます。最初は位置情報や人の顔が入っていない素材で試してください。
+3. 動画の開始・終了を変えたら、場面ごとに「範囲を保存」を押します。「この内容で動画を作る」で編集を反映し、「MP4を保存」でダウンロードします。
 
-## 編集の例
-
-たとえば、旅先で撮った集合写真は残して、同じ場所を映した3本の動画は1本に絞りたい。最初の案を見てから、使う場面とその前後の長さを選び直せるようにするのが目標です。
+同じブラウザで再編集できます。保存期限は既定で作成から7日間です。Cookieを消すと作品を開けなくなります。[保存先と再開手順](https://github.com/nomuman/moment-draft/blob/feat/service-ready/README.md#保存と再開)も確認してください。
 
 ## 実装を読む
 
-`main` には[製品方針](PRODUCT.md)を置いています。開発中のコードは次の順に積み重ねたプルリクエストで読めます。各リンクはその段階で加えた変更を示します。
+[製品方針](PRODUCT.md)に試用時の制限と検証目標をまとめました。試用版の[場面選びの処理](https://github.com/nomuman/moment-draft/blob/feat/service-ready/moment_draft/timeline.py)、[書き出しの処理](https://github.com/nomuman/moment-draft/blob/feat/service-ready/moment_draft/media.py)、[検証記録](https://github.com/nomuman/moment-draft/blob/feat/service-ready/docs/release-readiness.md)を直接読めます。
+
+<details>
+<summary>変更を実装順に追う</summary>
 
 | 段階 | 確認する点 |
 | --- | --- |
@@ -29,14 +40,12 @@ cd moment-draft
 | [場面候補と音楽 #13](https://github.com/nomuman/moment-draft/pull/13) | 初案をどう組み立て、映像と音を合わせるか |
 | [限定試用の準備 #14](https://github.com/nomuman/moment-draft/pull/14) | 保存期限、試用範囲、コンテナでの動作をどう確かめるか |
 
-5本分のコードをまとめて見るには、[最後の試作ブランチ](https://github.com/nomuman/moment-draft/tree/feat/service-ready)を開いてください。`main` 単体に起動コマンドはありません。
+[送信時のサイズ制限](https://github.com/nomuman/moment-draft/issues/15)、[音声の長さ](https://github.com/nomuman/moment-draft/issues/16)、[終了時の処理](https://github.com/nomuman/moment-draft/issues/17)は個別のIssueに記録しています。
 
-## 試作で確かめたいこと
-
-写真と動画を最大100点選び、1〜3分で初案を確認し、5分以内の手直しで残したい一本にできるかを測ります。いずれも検証目標です。横長の画面では、縦の写真に余白を付けて全体を収める想定です。
-
-[アップロード時のサイズ制限](https://github.com/nomuman/moment-draft/issues/15)、[音声の長さ](https://github.com/nomuman/moment-draft/issues/16)、[中断と終了処理](https://github.com/nomuman/moment-draft/issues/17) など、実装上の課題は [Issues](https://github.com/nomuman/moment-draft/issues) で追えます。
+</details>
 
 ## ライセンスと素材
 
-コードは [Apache License 2.0](LICENSE) です。音楽や映像にはそれぞれの利用条件があります。動作報告には架空のファイル名と再現用の素材を使い、元の写真や位置情報を公開しないでください。
+コードは [Apache License 2.0](LICENSE) です。音楽や映像にはそれぞれの利用条件があります。画面例には[表紙用に生成した港の画像](https://github.com/nomuman/moment-draft/blob/feat/service-ready/moment_draft/static/ferry.webp)と[電車のサンプル動画](https://github.com/nomuman/lut_transformer/blob/main/example/assets/videos/sample.mp4)を使いました。
+
+動作報告には架空のファイル名と再現用の素材を使い、元の写真や位置情報を公開しないでください。
