@@ -31,6 +31,13 @@ for (const engine of [chromium, webkit]) {
     await page.locator("#files").setInputFiles(files);
     await page.getByRole("button", { name: "確認用画像を抽出" }).click();
     await page.locator("img.frame").waitFor();
+    const saving = page.waitForEvent("download");
+    await page.getByRole("link", { name: "JPEGを保存" }).click();
+    const frame = await saving;
+    assert.equal(frame.suggestedFilename(), "frame-1-1.jpg");
+    const bytes = await readFile(await frame.path());
+    assert.equal(bytes.readUInt16BE(0), 0xffd8);
+    assert.equal(bytes.includes(files[0].name), false);
     const first = await report(page);
     for (const file of files) assert.equal(first.text.includes(file.name), false);
     assert.equal(first.data.userAgent, null);
@@ -51,8 +58,19 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await include.isChecked(), false);
     const next = await report(page);
     assert.equal(next.text.includes(files[0].name), false);
+    await include.check();
+    const tooMany = Array.from({ length: 101 }, (_, index) => ({ ...files[0], name: `${index}.png` }));
+    await page.locator("#files").setInputFiles(tooMany);
+    assert.equal(await page.locator("#assets article").count(), 1);
+    assert.match(await page.locator("#notice").textContent(), /100/);
+    assert.equal(await include.isChecked(), false);
+    assert.equal((await report(page)).text.includes(files[0].name), false);
     await page.getByRole("button", { name: "素材を外す" }).click();
-    assert.equal(await include.isEnabled(), false);
+    assert.ok(await page.locator("#files").evaluate((field) => field === document.activeElement));
+    assert.equal(await page.locator("#assets article").count(), 0);
+    assert.equal(await include.count(), 0);
+    assert.equal(await page.locator("#include-details").isEnabled(), false);
+    assert.equal(await page.locator("#download").isVisible(), false);
     assert.deepEqual(requests, []);
   });
 }

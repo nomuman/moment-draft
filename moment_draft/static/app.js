@@ -163,25 +163,26 @@ async function switchProject(id) {
     displayProjects((await api("/api/projects")).projects);
     if (project) await initialDraft();
   } finally { setBusy(false); }
-  $("files").focus({ preventScroll: true });
+  (project?.plan ? $("output-title") : $("files")).focus();
 }
 function drawIntro() {
   const compact = Boolean(project || waiting.size);
   $("intro").classList.toggle("compact", compact);
   if (compact) $("title").textContent = project ? `${dateTime(project.created)} の作品` : "新しい作品";
-  else if (!$("title").querySelector("br")) $("title").replaceChildren("写真と動画を、", node("br"), "短い一本に。");
+  else if (!$("title").querySelector("br")) $("title").replaceChildren("旅の写真と動画を", node("br"), "一本にまとめる");
   $("choose-label").textContent = compact ? "素材を追加" : "写真・動画を選ぶ";
   $("selection").hidden = $("send-actions").hidden = uploading || !waiting.size;
   $("selection-summary").textContent = `${waiting.size}点 · ${bytes([...waiting.keys()].reduce((sum, file) => sum + file.size, 0))}`;
   $("send").textContent = project?.plan ? "この作品に送信する" : "送信して初案を作る";
   $("cookie").hidden = compact && !waiting.size;
+  $("storage-title").parentElement.classList.toggle("deadline", Boolean(project && !waiting.size));
   $("privacy").hidden = compact && !waiting.size;
   $("storage-title").textContent = project && !waiting.size ? "保存期限" : "素材の保存";
   const { max_assets, asset_bytes, project_bytes, retention_seconds } = session.limits;
   $("limits").textContent = `1作品${max_assets}点まで · 1点 ${bytes(asset_bytes)} · 合計 ${bytes(project_bytes)}`;
   $("expiry").textContent = project
-    ? `${dateTime(project.expires)} まで。追加や編集で期限は延びません。`
-    : `保存期間は作品の作成から${retention_seconds / 86400}日間です。編集で期限は延びません。`;
+    ? `${dateTime(project.expires)}まで。編集で延長されません。`
+    : `作成日から${retention_seconds / 86400}日間保存します。編集しても期限は延びません。`;
 }
 function stage(files) {
   if (busy || !files.length) return;
@@ -217,6 +218,7 @@ function stage(files) {
     }
     notice(); drawIntro();
     $("selection-title").focus({ preventScroll: true });
+    $("selection-title").scrollIntoView({ block: "nearest" });
   } catch (error) { notice(error.message); }
 }
 function unstage(file) {
@@ -296,7 +298,10 @@ function drawAssets() {
     }
   }
   for (const [key, row] of assetRows) if (!retained.has(key)) { row.remove(); assetRows.delete(key); }
-  $("upload-summary").textContent = `${ready} / ${(project?.assets.length || 0)}点確認済み · ${bytes(confirmed)} / ${bytes(total)}送信済み`;
+  const count = project?.assets.length || 0;
+  $("upload-summary").textContent = ready === count
+    ? `${ready}点 · ${bytes(total)}`
+    : `${ready} / ${count}点確認済み · ${bytes(confirmed)} / ${bytes(total)}送信済み`;
   updateThumbnails();
 }
 function editStatus() {
@@ -309,13 +314,21 @@ function editStatus() {
 }
 function lockEditor() {
   for (const control of $("editor").querySelectorAll("button,select,input")) {
-    const locked = versionConflict || (trims.size && !control.closest(".trim"));
-    control.disabled = busy || Boolean(locked);
+    const locked = trims.size > 0 && !control.closest(".trim");
+    control.disabled = busy || versionConflict || locked || control.matches(".trim:not(.dirty) .save-trim");
   }
+  const pending = $("pending-edit");
+  pending.hidden = versionConflict || trims.size === 0;
+  pending.disabled = busy || pending.hidden;
+  if (!pending.hidden) pending.textContent = `未保存の場面へ（${trims.size}件）`;
+  $("show-output").hidden = versionConflict || !pending.hidden || !$("render").hidden;
+  $("show-output").textContent = project?.artifact ? "プレビューに戻る" : "書き出し状況へ";
+  $("download").hidden = !project?.artifact || versionConflict || trims.size > 0;
+  $("output-format").hidden = $("download").hidden;
   $("render").disabled ||= Boolean(editStatus().hint) ||
     project?.jobs.some((job) => job.revision === project.revision && ["queued", "running", "succeeded"].includes(job.state));
   $("reload-edit").disabled = busy;
-  $("reload-edit").hidden = !versionConflict && !trims.size;
+  $("reload-edit").hidden = !versionConflict;
   $("send").disabled = busy || versionConflict || trims.size > 0;
 }
 function editNotice(message) {
@@ -336,7 +349,7 @@ async function edit(change) {
     project = await api(path("/edits"), { revision: project.revision, change });
     trims.delete(change.scene_id);
     notice();
-    editNotice(trims.size ? `保存しました。あと${trims.size}場面の調整が残っています。` : editStatus().hint || "変更を保存しました。「この内容で動画を作る」で反映できます。");
+    editNotice(trims.size ? `あと${trims.size}場面に未保存の変更があります。` : editStatus().hint || "編集を保存しました。動画に反映するには、もう一度書き出してください。");
     draw();
   } catch (error) {
     if (error.status === 409) {
@@ -344,7 +357,17 @@ async function edit(change) {
       drawJobs();
     }
     throw error;
-  } finally { setBusy(false); }
+  } finally {
+    setBusy(false);
+    if (project?.plan && !versionConflict && document.activeElement === document.body) {
+      const row = project.plan.scenes.findIndex((item) => item.id === change.scene_id);
+      const card = $("scenes").children[row];
+      const control = change.kind === "music" ? $("music")
+        : change.kind === "trim" ? card?.querySelector(".trim input")
+        : change.kind === "replace" ? card?.querySelector("select") : card?.querySelector("input");
+      control?.focus({ preventScroll: true });
+    }
+  }
 }
 function trimControl(scene, index, duration) {
   const trim = node("div", undefined, "trim");
@@ -363,12 +386,10 @@ function trimControl(scene, index, duration) {
   };
   const start = time("開始（秒）", scene.start_frame, saved?.start);
   const end = time("終了（秒）", scene.end_frame, saved?.end);
-  const save = button("前後を保存", async () => {
+  const save = button("範囲を保存", async () => {
     try {
       const frames = trimFrames(start.value, end.value, duration);
       await edit({ kind: "trim", scene_id: scene.id, ...frames });
-      const saved = $("scenes").children[index].querySelector(".trim button");
-      saved?.focus({ preventScroll: true });
     } catch (problem) {
       error.textContent = problem.message;
       if (versionConflict) editNotice(problem.message);
@@ -376,11 +397,35 @@ function trimControl(scene, index, duration) {
   }, true);
   for (const input of [start, end]) input.addEventListener("input", () => {
     error.textContent = "";
-    trims.set(scene.id, { start: start.value, end: end.value });
-    editNotice(`${trims.size}場面の調整が未保存です。場面ごとに「前後を保存」を押してください。`);
-    lockEditor();
+    const changed = start.value === "" || end.value === "" || Number(start.value) < 0 ||
+      Math.round(Number(start.value) * 30) !== scene.start_frame ||
+      Math.round(Number(end.value) * 30) !== scene.end_frame;
+    if (changed) trims.set(scene.id, { start: start.value, end: end.value });
+    else trims.delete(scene.id);
+    showChanges();
   });
-  trim.append(save, error);
+  save.classList.add("save-trim");
+  save.setAttribute("aria-label", `場面${index + 1}の範囲を保存`);
+  const undo = button("元に戻す", () => {
+    start.value = (scene.start_frame / 30).toFixed(2);
+    end.value = (scene.end_frame / 30).toFixed(2);
+    error.textContent = "";
+    trims.delete(scene.id);
+    showChanges();
+    start.focus({ preventScroll: true });
+  }, true);
+  undo.setAttribute("aria-label", `場面${index + 1}の範囲を元に戻す`);
+  function showChanges() {
+    markPending();
+    editNotice(trims.size ? `${trims.size}場面の範囲が未保存です。` : editStatus().hint);
+    lockEditor();
+  }
+  function markPending() {
+    undo.hidden = save.hidden = !trims.has(scene.id);
+    trim.classList.toggle("dirty", !undo.hidden);
+  }
+  markPending();
+  trim.append(save, undo, error);
   return trim;
 }
 
@@ -394,11 +439,13 @@ function drawScenes() {
   const { frames, hint } = editStatus();
   if (hint) editNotice(hint);
 
-  $("duration").textContent = `${seconds(frames)}秒 · 第${project.revision}版`;
+  $("duration").textContent = `${project.plan.scenes.filter((scene) => scene.included).length}場面 · ${seconds(frames)}秒`;
   $("music").value = project.music.id;
   $("music-description").textContent = catalog.find((track) => track.id === project.music.id)?.description || "元の動画の音だけを残します。写真・無音動画の場面は無音です。";
   $("scenes").replaceChildren(...project.plan.scenes.map((scene, index) => {
     const card = node("div", undefined, `scene${scene.included ? "" : " excluded"}`);
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", `場面${index + 1}`);
     const asset = project.assets.find((item) => item.id === scene.source_id);
     card.append(thumbnail(`scene-${scene.id}`, `${asset.name} の${scene.kind === "video" ? `${seconds(scene.start_frame)}秒` : "写真"}`));
     const label = node("label");
@@ -406,44 +453,59 @@ function drawScenes() {
     included.addEventListener("change", () => edit({ kind: included.checked ? "include" : "exclude", scene_id: scene.id }).catch((error) => { included.checked = scene.included; editNotice(error.message); }));
     label.append(included, document.createTextNode(` 場面 ${index + 1} を採用`)); card.append(label);
     card.append(node("p", `${asset.name} · ${scene.kind === "image" ? `${seconds(scene.duration_frames)}秒表示` : `${seconds(scene.start_frame)}〜${seconds(scene.end_frame)}秒を使用`}`, "source-caption"));
-    const selectLabel = node("label", "別の素材・時間へ差し替え");
-    const select = node("select");
-    const prompt = node("option", scene.candidate_id ? "候補を選ぶ" : "調整済みの範囲"); prompt.value = ""; prompt.disabled = true; select.append(prompt);
-    for (const candidate of project.candidates) {
-      const option = node("option", candidateLabel(candidate)); option.value = candidate.id;
-      option.selected = candidate.id === scene.candidate_id; select.append(option);
+    const alternatives = project.candidates.filter((candidate) => candidate.id !== scene.candidate_id);
+    if (alternatives.length) {
+      const select = node("select");
+      select.setAttribute("aria-label", `場面${index + 1}を差し替える`);
+      const prompt = node("option", "別の場面に差し替える");
+      prompt.value = "";
+      prompt.disabled = prompt.selected = true;
+      select.append(prompt);
+      for (const candidate of alternatives) {
+        const option = node("option", candidateLabel(candidate));
+        option.value = candidate.id;
+        select.append(option);
+      }
+      select.addEventListener("change", () => {
+        edit({ kind: "replace", scene_id: scene.id, candidate_id: select.value }).catch((error) => {
+          select.value = "";
+          editNotice(error.message);
+        });
+      });
+      card.append(select);
     }
-    select.addEventListener("change", () => {
-      if (select.value) edit({ kind: "replace", scene_id: scene.id, candidate_id: select.value }).catch((error) => { select.value = scene.candidate_id || ""; editNotice(error.message); });
-    });
-    selectLabel.append(select); card.append(selectLabel);
     if (scene.kind === "video") card.append(trimControl(scene, index, asset.source.duration_frames));
 
     return card;
   }));
-  updateThumbnails(); lockEditor();
+  updateThumbnails();
 }
 function drawJobs() {
   $("output-section").hidden = !project?.plan && !project?.jobs.length;
-  $("output-version").textContent = project?.plan ? `第${project.revision}版` : "";
+  $("output-version").textContent = project?.plan ? `${seconds(editStatus().frames)}秒 · 第${project.revision}版` : "";
+  $("edit-link").hidden = !project?.plan;
   const active = project?.jobs.find((job) => job.revision === project.revision && ["queued", "running"].includes(job.state));
   const { hint } = editStatus();
   const message = versionConflict ? "別の画面に保存された編集内容を確認してください。"
-    : hint || (project?.artifact ? "この版を再生して、同じ動画をMP4で保存できます。"
-      : active ? "書き出しが終わると、ここに動画が表示されます。"
-      : "「この内容で動画を作る」を押すと、変更を反映した映像を確認できます。");
+    : hint || (project?.artifact || active ? ""
+      : "編集中です。下の「この内容で動画を作る」で書き出せます。");
   if ($("output-status").textContent !== message) $("output-status").textContent = message;
 
-  $("jobs").replaceChildren(...(project?.jobs || []).slice(0, 4).map((job) => {
+  const jobs = (project?.jobs || []).filter((job) =>
+    job.state === "queued" || job.state === "running" || (job.revision === project.revision && job.state !== "succeeded" && !project.artifact && !active)
+  );
+  $("jobs").replaceChildren(...jobs.map((job) => {
     const row = node("div", undefined, "job");
-    const labels = { queued: "順番を待っています", running: job.progress >= .95 ? "映像と音声を確認しています" : `動画を作成中 ${Math.floor(job.progress * 100)}%`, succeeded: job.revision === project.revision ? "完成しました" : "以前の編集内容です", failed: job.error, cancelled: "中止しました" };
+    const labels = { queued: "順番を待っています", running: job.progress >= .95 ? "映像と音声を確認しています" : `動画を作成中 ${Math.floor(job.progress * 100)}%`, failed: job.error, cancelled: "中止しました" };
     row.append(node("span", `第${job.revision}版 · ${labels[job.state]}`));
     if (["queued", "running"].includes(job.state)) row.append(button("中止", () => exclusive(async () => { await api(path(`/jobs/${job.id}/cancel`), {}); await refresh(); }), true));
     if (["failed", "cancelled"].includes(job.state) && job.attempt < 3 && job.revision === project.revision) row.append(button("再試行", () => exclusive(async () => { await api(path(`/jobs/${job.id}/retry`), {}); await refresh(); }), true));
     return row;
   }));
   const artifact = !versionConflict && project?.artifact;
-  $("output").hidden = !artifact; $("download").hidden = !artifact;
+  $("output").hidden = !artifact;
+  $("render").hidden = Boolean(versionConflict || active || artifact);
+  $("output-title").textContent = artifact ? "プレビュー" : active ? "書き出し中" : "動画の確認";
   if (artifact) {
     if ($("output").getAttribute("src") !== artifact) $("output").src = artifact;
     $("download").href = `${artifact}?download=1`;
@@ -484,7 +546,7 @@ async function refresh() {
   if (JSON.stringify(current.assets) !== JSON.stringify(project.assets)) drawAssets();
   else updateThumbnails();
   if (revisionChanged || added) drawScenes();
-  if (revisionChanged || latest.artifact !== current.artifact || JSON.stringify(current.jobs) !== JSON.stringify(project.jobs)) drawJobs();
+  if (revisionChanged || added || latest.artifact !== current.artifact || JSON.stringify(current.jobs) !== JSON.stringify(project.jobs)) drawJobs();
   if (revisionChanged) editNotice(editStatus().hint || "別の画面で保存した変更を反映しました。");
 }
 
@@ -597,6 +659,9 @@ async function submitSelection() {
   }
 }
 
+$("pending-edit").addEventListener("click", () => {
+  $("scenes").querySelector(".trim.dirty input")?.focus();
+});
 $("files").addEventListener("change", (event) => {
   const files = [...event.target.files];
   event.target.value = "";

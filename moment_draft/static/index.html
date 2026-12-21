@@ -22,7 +22,7 @@
         <div class="library-sheet">
           <button id="new-project" class="secondary" type="button">新しい作品を始める</button>
           <nav id="projects" aria-label="このブラウザの作品"></nav>
-          <p class="hint">作品を開くには、このブラウザのCookieが必要です。削除すると元の作品を開けません。</p>
+          <p class="hint">作品を開くには、このブラウザのCookieが必要です。</p>
         </div>
       </details>
     </div>
@@ -30,16 +30,17 @@
   <main>
     <section class="intro" id="intro">
       <div class="intro-copy">
-        <h1 id="title">写真と動画を、<br>短い一本に。</h1>
-        <p class="lead">写真は3秒、動画は約6秒ずつ。最長60秒の初案から、使う場面や長さ、BGMを調整できます。</p>
+        <h1 id="title">旅の写真と動画を<br>一本にまとめる</h1>
+        <p class="lead">写真は1枚3秒、動画は約6秒ずつ。最長60秒の初案を見ながら、残す場面やBGMを選べます。</p>
         <div class="chooser">
           <label class="file-button" for="files">
             <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M10 2v16M2 10h16"/></svg>
             <span id="choose-label">写真・動画を選ぶ</span>
           </label>
-          <input id="files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,.mov,.m4v" multiple disabled aria-describedby="formats">
-          <span class="drag-label">ここにドロップもできます</span>
+          <input id="files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,.mov,.m4v" multiple disabled aria-describedby="local-check formats limits">
+          <span class="drag-label">またはファイルをドロップ</span>
         </div>
+        <p id="local-check" class="hint">選ぶだけでは送信されません。</p>
         <p id="formats" class="hint">JPEG・PNG・WebP ／ SDRのMP4・MOV・M4V</p>
         <p id="limits" class="hint" role="status">保存先を確認しています…</p>
       </div>
@@ -54,15 +55,16 @@
         <h2 tabindex="-1" id="selection-title">送信前の確認</h2>
         <span id="selection-summary" role="status"></span>
       </div>
-      <p class="hint">まだ送信していません。使わない素材はここで外せます。</p>
+      <p class="hint">まだ送信していません。使わない素材は外せます。</p>
+      <a class="jump" href="#storage-title">保存期間を確認する</a>
       <ul id="staged"></ul>
     </section>
     <section class="storage" aria-labelledby="storage-title">
-      <h2 id="storage-title">素材の保存</h2>
+      <h2 id="storage-title" tabindex="-1">素材の保存</h2>
       <div>
-        <p id="privacy">選んだだけでは送信されません。送信すると、ファイル名や位置情報を含む場合がある原本をこのサービスに保存します。</p>
+        <p id="privacy">送信すると、原本とファイル名をこのサービスに保存します。原本には撮影場所などの情報が含まれる場合があります。</p>
         <p id="expiry"></p>
-        <p id="cookie" class="hint">同じブラウザで続きを編集できます。Cookieを消すと作品に戻れません。</p>
+        <p id="cookie" class="hint">再開には同じブラウザのCookieが必要です。</p>
         <div class="actions" id="send-actions" hidden>
           <button type="button" id="send" aria-describedby="privacy expiry">送信して初案を作る</button>
           <button type="button" id="clear" class="secondary">選択を取り消す</button>
@@ -81,15 +83,16 @@
       <div class="section-heading"><h2 id="output-title" tabindex="-1">プレビュー</h2><span id="output-version"></span></div>
       <p id="output-status" role="status"></p>
       <video id="output" controls playsinline hidden aria-label="完成した動画"></video>
-      <div id="jobs"></div>
+      <div id="jobs" role="status"></div>
       <div class="export">
         <a id="download" class="file-button" hidden>MP4を保存</a>
-        <p class="hint">横長16:9・720p・30fps。縦の素材には余白が付きます。</p>
+        <a class="jump" id="edit-link" href="#editor-title">場面と音楽を編集</a>
       </div>
+      <p class="hint" id="output-format">16:9・720p・30fps。縦の素材には余白が付きます。</p>
     </section>
     <section id="editor" hidden>
-      <div class="section-heading"><h2>場面と音楽</h2><span id="duration"></span></div>
-      <p class="hint">順番は素材を追加した順です。チェックを外すと、その場面を動画から省けます。</p>
+      <div class="section-heading"><h2 id="editor-title" tabindex="-1">場面と音楽</h2><span id="duration"></span></div>
+      <p class="hint">使わない場面はチェックを外せます。</p>
       <div class="music-control">
         <label for="music">BGM</label>
         <select id="music"></select>
@@ -100,10 +103,12 @@
       <button id="reload-edit" class="secondary" type="button" hidden>未保存の変更を破棄して読み直す</button>
       <div id="scenes"></div>
       <button id="retry-thumbnails" class="secondary" type="button" hidden>表示できなかった画像を再確認</button>
-      <div class="actions">
+      <div class="actions" id="edit-actions">
+        <button type="button" id="pending-edit" class="secondary" hidden></button>
+        <a class="jump" id="show-output" href="#output-title">プレビューに戻る</a>
         <button id="render" type="button">この内容で動画を作る</button>
-        <button id="draft" class="secondary" type="button">初案を作り直す</button>
       </div>
+      <button id="draft" class="secondary" type="button">初案を作り直す</button>
     </section>
   </main>
   <footer>

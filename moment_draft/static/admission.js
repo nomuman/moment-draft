@@ -5,6 +5,7 @@ const status = document.querySelector("#status");
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (button.disabled) return;
   button.disabled = true;
   button.textContent = "確認しています…";
   status.textContent = "";
@@ -17,9 +18,9 @@ form.addEventListener("submit", async (event) => {
       credentials: "same-origin",
     });
     const result = await response.json();
-    if (!response.ok) {
+    if (!response.ok || result.admitted !== true) {
       const retry = response.headers.get("Retry-After");
-      status.textContent = retry ? `${retry}秒ほど待ってから、もう一度お試しください。` : result.error;
+      status.textContent = retry ? `${retry}秒ほど待ってから、もう一度お試しください。` : result.error || "アクセスコードを確認してください。";
       code.setAttribute("aria-invalid", "true");
       code.focus();
       return;
@@ -27,7 +28,7 @@ form.addEventListener("submit", async (event) => {
     code.value = "";
     location.replace("/");
   } catch {
-    status.textContent = "接続を確認できませんでした。通信を確認して、もう一度お試しください。";
+    status.textContent = "接続できません。通信環境を確認し、もう一度お試しください。";
   } finally {
     button.disabled = false;
     button.textContent = "試用をはじめる";
