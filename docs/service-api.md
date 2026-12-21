@@ -6,7 +6,7 @@ The first service slice supports local use. Public deployment, account recovery,
 
 ## Start and stop
 
-Use Python 3.11, install `requirements.txt`, and provide a native FFmpeg executable with libx264 and AAC support.
+Use Python 3.11 and install `requirements.txt`. FFmpeg needs libx264, AAC and the MP4 muxer option `movie_timescale`. Run `ffmpeg -hide_banner -h muxer=mp4` and check for `movie_timescale` before importing files. The tests passed with FFmpeg 7.1. With 4.4, imports can succeed while video export fails.
 
 ```sh
 MOMENT_FFMPEG=/absolute/path/to/ffmpeg python -m moment_draft
