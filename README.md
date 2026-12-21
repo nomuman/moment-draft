@@ -47,25 +47,39 @@ Chromium と WebKit でも確認するには、Node.js 22 で以下を実行し�
 npm install --prefix .local/check --no-save playwright@1.62.1
 .local/check/node_modules/.bin/playwright install chromium webkit
 NODE_PATH="$PWD/.local/check/node_modules" node scripts/check_editor.cjs
+NODE_PATH="$PWD/.local/check/node_modules" node scripts/check_intake.cjs
 ```
 
 表紙の港の画像はこの画面用に生成したものです。動作報告やテスト素材には、個人の写真やファイル名を含めないでください。
 
-## 初期の読込実験
+## ブラウザで読み込みを試す
 
-[ブラウザ読込実験](experiments/intake.html)は試用版と分けています。
+[読み込みテスト](experiments/intake.html)を直接開くか、次のコマンドで起動して [ローカルの検証画面](http://127.0.0.1:4173/intake.html) を開いてください。
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory experiments
 ```
 
-[読込検証ページ](http://127.0.0.1:4173/intake.html)で写真と動画を選びます。HTMLファイルを直接開いても使えます。
+1. 写真や動画を合わせて100点以内で選び、向き、色、動画の音を原本と比べます。
+2. 写真や、動画を止めた位置から確認用のJPEGを切り出せます。
+3. 「検証結果を保存」で、寸法や読み込み時間を記録したJSONをダウンロードします。
 
-写真の向き・色、動画の再生と音を原本と比較してください。画像抽出ボタンで、写真または動画の現在位置から確認用JPEGを作れます。
-検証結果は端末へJSONで保存できます。ファイル名を含むため、公開しないでください。
+通常のJSONでは、元のファイル名、保存日時、ブラウザ情報を省き、素材を選択順の番号で記録します。照合用にこれらを含める場合だけ、保存前にチェックを入れてください。保存後と素材を選び直したときにチェックが外れます。
 
-この実験はブラウザの標準機能だけを使い、通信による素材送信や保管を行いません。7日保存やJevのZDRを実装したものではありません。
+読み込みテストはブラウザ内で完結します。元の素材や保存したJSONは公開しないでください。[検証記録](docs/validation.md)には、試した形式と点数を記載しています。
 
-実施状況は[検証記録](docs/validation.md)に記載します。
+## 実装を読む
 
-コードのライセンスは[Apache License 2.0](LICENSE)です。外部サービス・音楽・メディア・別途導入するFFmpegの権利は、それぞれの条件に従います。
+[製品方針](PRODUCT.md)と、各段階で加えた変更をまとめています。5本を合わせたコードは[試作ブランチ](https://github.com/nomuman/moment-draft/tree/feat/service-ready)で確認できます。
+
+| 段階 | 確認する点 |
+| --- | --- |
+| [素材の読み込み #1](https://github.com/nomuman/moment-draft/pull/1) | ブラウザが写真や動画をどう読み込むか |
+| [編集と書き出し #2](https://github.com/nomuman/moment-draft/pull/2) | 場面の選び直しがMP4にどう反映されるか |
+| [保存と再開 #9](https://github.com/nomuman/moment-draft/pull/9) | 編集を中断した後、何を復元するか |
+| [場面候補と音楽 #13](https://github.com/nomuman/moment-draft/pull/13) | 初案をどう組み立て、映像と音を合わせるか |
+| [限定試用の準備 #14](https://github.com/nomuman/moment-draft/pull/14) | 保存期限、試用範囲、コンテナでの動作をどう確かめるか |
+
+## ライセンスと素材
+
+コードは [Apache License 2.0](LICENSE) です。音楽や映像にはそれぞれの利用条件があります。動作報告には架空のファイル名と再現用の素材を使い、元の写真や位置情報を公開しないでください。
