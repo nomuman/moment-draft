@@ -18,7 +18,19 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory experiments
 2. 写真や、動画を止めた位置から確認用のJPEGを切り出せます。
 3. 「検証結果を保存」で、寸法や読み込み時間を記録したJSONをダウンロードします。
 
-検証結果には元のファイル名が入ります。公開せず手元で確認してください。[検証記録](docs/validation.md)には試した形式と点数を記載しています。
+通常のJSONでは、元のファイル名、保存日時、ブラウザ情報を省き、素材を選択順の番号で記録します。照合用にこれらを含める場合だけ、保存前にチェックを入れてください。保存後と素材を選び直したときにチェックが外れます。
+
+読み込みテストはブラウザ内で完結します。元の素材や保存したJSONは公開しないでください。[検証記録](docs/validation.md)には、試した形式と点数を記載しています。
+
+### 保存内容を自動で確認する
+
+Node.js 22 で、合成画像と読み込めない素材を使って両方の保存方法を検査します。
+
+```sh
+npm install --prefix .local/check --no-save playwright@1.62.1
+.local/check/node_modules/.bin/playwright install chromium webkit
+NODE_PATH="$PWD/.local/check/node_modules" node scripts/check_intake.cjs
+```
 
 ## 実装を読む
 
