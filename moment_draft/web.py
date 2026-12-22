@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from flask import Flask, Response, g, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
+from .admission import register_admission
 from .projects import Problem
 
 
@@ -18,6 +19,7 @@ def create_app(projects):
     static = Path(__file__).parent / "static"
     origin = projects.config.origin
     host = urlsplit(origin).netloc
+    register_admission(app, projects)
 
     @app.before_request
     def boundaries():
@@ -77,7 +79,7 @@ def create_app(projects):
 
     @app.get("/static/<name>")
     def static_file(name):
-        if name not in {"app.js", "style.css"}:
+        if name not in {"app.js", "style.css", "ferry.webp"}:
             raise Problem("見つかりません。", 404)
         return send_from_directory(static, name)
 

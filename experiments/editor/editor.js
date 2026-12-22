@@ -174,6 +174,7 @@ async function render() {
 files.addEventListener('change', async () => {
   if (busy || !files.files?.length) return;
   const picked = [...files.files];
+  files.value = '';
   if (picked.length > 100) return message('素材は100点以内で選んでください。', true);
   setBusy(true);
   message('素材を照合しています。');

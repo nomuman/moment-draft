@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>素材の読込検証 | moment-draft</title>
+<title>写真と動画の読み込みテスト | moment-draft</title>
 <style>
   :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", sans-serif; color: #292d29; background: #fafaf7; accent-color: #315b45; }
   * { box-sizing: border-box; }
@@ -20,14 +20,18 @@
   .picker input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
   button:hover { background: #e5eade; }
   .picker:hover { background: #244633; }
-  button:disabled { opacity: .5; cursor: default; }
-  button:focus-visible, .picker:focus-within, video:focus-visible { outline: 3px solid #8a5523; outline-offset: 4px; }
-  .privacy { display: flex; align-items: center; gap: 10px; width: fit-content; font-size: 14px; min-height: 44px; line-height: 1.6; margin-top: -14px; cursor: pointer; }
+  #clear:disabled, #export[hidden] { display: none; }
+  button:disabled { opacity: .5; cursor: wait; }
+  :focus-visible, .picker:focus-within { outline: 3px solid #8a5523; outline-offset: 4px; }
+  #export { display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-items: center; }
+  #download { grid-area: 1 / 1 / 3 / 2; }
+  .privacy { display: flex; align-items: center; gap: 10px; width: fit-content; font-size: 14px; min-height: 44px; line-height: 1.6; margin: 0; cursor: pointer; }
   .privacy input { flex: none; width: 18px; height: 18px; margin: 0; }
-  .privacy input:focus-visible { outline: 3px solid #8a5523; outline-offset: 4px; }
   .privacy:has(:checked) { color: #843b26; }
-  #export-help { margin: 0 0 24px 28px; font-size: 14px; }
-  #status { min-height: 28px; font-variant-numeric: tabular-nums; }
+  #export-help { margin: 0 0 0 28px; font-size: 14px; }
+  details { margin-top: 24px; font-size: 14px; }
+  summary { width: fit-content; padding-block: 12px; min-height: 44px; cursor: pointer; }
+  #status { font-variant-numeric: tabular-nums; }
   #notice { color: #843b26; }
   #assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 24px; margin-top: 28px; }
   article { min-width: 0; border-top: 1px solid #c9cec6; padding-top: 16px; }
@@ -37,41 +41,51 @@
   article button { margin-top: 12px; }
   .frame { margin-top: 12px; }
   .error { color: #843b26; }
-  #summary { border-top: 1px solid #c9cec6; padding-top: 16px; }
+  #summary { font-variant-numeric: tabular-nums; font-size: 14px; }
+  #assets:empty { margin-top: 0; }
+  main:has(#assets article) header p { display: none; }
+  main:has(#assets article) header { padding-bottom: 0; border: 0; }
+  main:has(#assets article) .actions { margin: 16px 0; }
+  .save { display: inline-flex; align-items: center; min-height: 44px; color: #21543b; font-size: 14px; text-underline-offset: 3px; }
   ::selection { background: #d1e1cd; color: #1c3826; }
   @media (max-width: 540px) {
     main { padding: 24px 18px 60px; }
     h1 { font-size: 24px; margin-top: 8px; }
     #assets { grid-template-columns: 1fr; }
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .actions .picker { grid-column: 1 / -1; text-align: center; }
-    .actions button { padding-inline: 8px; }
+    .actions { gap: 10px; }
+    .actions .picker { flex: auto; text-align: center; }
+    #export { grid-template-columns: 1fr; }
+    #download { grid-area: auto; margin-top: 12px; }
   }
 </style>
 <main>
   <header>
     <h1>写真と動画の読み込みテスト</h1>
-    <p>写真と動画を合わせて100点まで選べます。向きや音を確かめ、好きな場面を画像に切り出せます。</p>
-    <p class="muted">素材はこのブラウザの中で処理します。外部への送信はありません。</p>
+    <p>動画から好きな場面をJPEGに切り出せます。</p>
+    <p class="muted">100点まで。素材は外部に送りません。</p>
   </header>
   <div class="actions">
     <label class="picker">写真・動画を選ぶ<input id="files" type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.m4v" aria-label="写真・動画を選ぶ"></label>
-    <button id="download" disabled>検証結果を保存</button>
     <button id="clear" disabled>素材を外す</button>
   </div>
-  <label class="privacy">
-    <input type="checkbox" id="include-details" autocomplete="off" aria-describedby="export-help" disabled>
-    今回の保存にファイル名・日時・ブラウザ情報を含める
-  </label>
-  <p class="muted" id="export-help">通常は素材を番号で記録します。JSONには寸法、容量、読み込み時間などが残ります。</p>
-  <p id="status" role="status" aria-live="polite">素材を選ぶと、ここに読込結果を表示します。</p>
   <p id="notice" role="alert"></p>
-  <p id="summary" hidden></p>
+  <p id="status" role="status"></p>
+  <p id="summary" class="muted" hidden></p>
+  <div id="export" hidden>
+    <label class="privacy">
+      <input type="checkbox" id="include-details" autocomplete="off" aria-describedby="export-help" disabled>
+      今回だけファイル名・保存日時・ブラウザ情報も含める
+    </label>
+    <p class="muted" id="export-help">画像や動画そのものは含みません。</p>
+    <button id="download">検証結果を保存（JSON）</button>
+  </div>
   <section id="assets" aria-label="選んだ素材"></section>
-  <h2>確認すること</h2>
-  <p class="muted">写真や動画の上下、縦横、色が原本と一致するかを見てください。動画は再生して声・周囲の音を確かめ、任意の位置で画像を抽出できます。</p>
-  <p class="muted">表示寸法はブラウザが報告する値です。コーデック・HDR・音声トラックの有無はこの検証では特定しません。読めない素材も件数に含めます。</p>
-  <p class="muted">読込時間はファイル選択イベントからメタデータ確認までです。初案までの時間ではありません。</p>
+  <details>
+    <summary>検証結果の見方</summary>
+    <p>向きや色は原本と見比べてください。音は動画を再生して確認できます。切り出すJPEGの長辺は最大960pxです。</p>
+    <p>寸法はブラウザが読み取った値です。読み込み時間は素材の選択から寸法などを確認するまでを測ります。形式別の点数には読み込めなかった素材も含みます。</p>
+    <p>コーデック、HDR、音声トラックの有無は判定しません。</p>
+  </details>
 </main>
 <script>
   const filesInput = document.querySelector('#files');
@@ -82,18 +96,19 @@
   const download = document.querySelector('#download');
   const clear = document.querySelector('#clear');
   const details = document.querySelector('#include-details');
+  const exportPanel = document.querySelector('#export');
   const exportHelp = document.querySelector('#export-help');
   const defaultHelp = exportHelp.textContent;
   let run = 0;
   let records = [];
   let startedAt = 0;
   let selectionToMetadataMs = null;
-  let urls = [];
+  const urls = new Set();
   const pending = new Set();
 
   function showExportScope() {
     exportHelp.textContent = details.checked
-      ? '個人情報が含まれることがあります。手元での照合に使い、公開しないでください。保存後にチェックは外れます。'
+      ? '個人情報を含む場合があります。公開は避けてください。保存後にチェックが外れます。'
       : defaultHelp;
   }
 
@@ -108,17 +123,17 @@
       video.load();
     }
     for (const url of urls) URL.revokeObjectURL(url);
-    urls = [];
+    urls.clear();
     records = [];
     selectionToMetadataMs = null;
     assets.replaceChildren();
     summary.hidden = true;
     notice.textContent = '';
-    status.textContent = '素材を選ぶと、ここに読込結果を表示します。';
+    status.textContent = '';
     details.checked = false;
     details.disabled = true;
     showExportScope();
-    download.disabled = true;
+    exportPanel.hidden = true;
     clear.disabled = true;
   }
 
@@ -141,6 +156,12 @@
     });
   }
 
+  function fileSize(bytes) {
+    if (bytes < 1000) return `${bytes} B`;
+    if (bytes < 1000000) return `${Number((bytes / 1000).toFixed(1))} kB`;
+    return `${Number((bytes / 1000000).toFixed(2))} MB`;
+  }
+
   function text(tag, value, parent) {
     const node = document.createElement(tag);
     node.textContent = value;
@@ -156,8 +177,8 @@
     records.push(record);
     const article = document.createElement('article');
     assets.append(article);
-    text('h2', file.name, article);
-    text('p', `${kind === 'video' ? '動画' : kind === 'image' ? '写真' : '種類不明'} · ${(file.size / 1000000).toFixed(2)} MB`, article);
+    text('h2', `${record.id}. ${file.name}`, article);
+    text('p', `${kind === 'video' ? '動画' : kind === 'image' ? '写真' : '種類不明'} · ${fileSize(file.size)}`, article);
     const result = text('p', '読込中…', article);
     try {
       if (kind === 'unknown') throw new Error('写真・動画の形式を確認できませんでした。');
@@ -171,7 +192,7 @@
       }
       const ready = waitFor(element, kind === 'video' ? 'loadedmetadata' : 'load');
       const url = URL.createObjectURL(file);
-      urls.push(url);
+      urls.add(url);
       element.src = url;
       article.prepend(element);
       await ready;
@@ -185,6 +206,7 @@
       result.textContent = `${record.width} × ${record.height}${kind === 'video' ? ` · ${record.durationSeconds === null ? '長さ不明' : record.durationSeconds.toFixed(2) + '秒'}` : ''} · 読込 ${record.metadataMs} ms`;
       const capture = text('button', kind === 'video' ? '今の位置から画像を抽出' : '確認用画像を抽出', article);
       const extraction = text('p', '', article);
+      extraction.setAttribute('role', 'status');
       capture.addEventListener('click', async () => {
         capture.disabled = true;
         extraction.textContent = '画像を抽出中…';
@@ -205,15 +227,25 @@
           if (currentRun !== run) return;
           const frame = document.createElement('img');
           const frameUrl = URL.createObjectURL(blob);
-          urls.push(frameUrl);
+          urls.add(frameUrl);
           frame.src = frameUrl;
           frame.alt = `${file.name}の抽出画像`;
           frame.className = 'frame';
-          article.querySelector('.frame')?.remove();
+          const last = article.querySelector('.frame');
+          if (last) {
+            URL.revokeObjectURL(last.src);
+            urls.delete(last.src);
+            last.remove();
+            article.querySelector('.save').remove();
+          }
           article.append(frame);
+          const save = text('a', 'JPEGを保存', article);
+          save.className = 'save';
+          save.download = `frame-${record.id}-${record.extractedFrames.length + 1}.jpg`;
+          save.href = frameUrl;
           const observation = { timeSeconds, width: canvas.width, height: canvas.height, sizeBytes: blob.size, extractionMs: Math.round(performance.now() - extractionStart) };
           record.extractedFrames.push(observation);
-          extraction.textContent = `${canvas.width} × ${canvas.height}のJPEGを抽出。${kind === 'video' ? observation.timeSeconds.toFixed(2) + '秒の位置。' : ''}向き・色を原本と比較してください。`;
+          extraction.textContent = `${canvas.width} × ${canvas.height}のJPEG。${kind === 'video' ? observation.timeSeconds.toFixed(2) + '秒の位置。' : ''}`;
         } catch (error) {
           if (currentRun === run) extraction.textContent = error.message;
         } finally {
@@ -233,13 +265,17 @@
 
   filesInput.addEventListener('change', async () => {
     const selected = [...filesInput.files];
-    reset();
     filesInput.value = '';
     if (!selected.length) return;
     if (selected.length > 100) {
-      notice.textContent = '今回の検証は100点以内です。素材を選び直してください。';
+      details.checked = false;
+      showExportScope();
+      notice.textContent = `${selected.length}点選ばれています。100点以内にしてください。` +
+        (records.length ? '前の選択は残っています。' : '');
       return;
     }
+    reset();
+
     const currentRun = run;
     startedAt = performance.now();
     clear.disabled = false;
@@ -251,14 +287,26 @@
     selectionToMetadataMs = Math.round(performance.now() - startedAt);
     const failed = records.filter(record => record.status === 'failed').length;
     const videoSeconds = records.reduce((sum, record) => sum + (record.durationSeconds || 0), 0);
-    summary.textContent = `写真 ${records.filter(record => record.kind === 'image').length}点 · 動画 ${records.filter(record => record.kind === 'video').length}点 · その他 ${records.filter(record => record.kind === 'unknown').length}点 · 合計 ${(selected.reduce((sum, file) => sum + file.size, 0) / 1000000).toFixed(2)} MB · 読込済み動画 ${videoSeconds.toFixed(2)}秒`;
+    const parts = [];
+    for (const [kind, label] of [['image', '写真'], ['video', '動画'], ['unknown', 'その他']]) {
+      const count = records.filter(record => record.kind === kind).length;
+      if (count) parts.push(`${label} ${count}点`);
+    }
+    const bytes = selected.reduce((sum, file) => sum + file.size, 0);
+    parts.push(fileSize(bytes));
+    if (videoSeconds) parts.push(`動画の長さ ${videoSeconds.toFixed(2)}秒`);
+    parts.push(`読み込み ${selectionToMetadataMs} ms`);
+    summary.textContent = parts.join(' · ');
     summary.hidden = false;
-    status.textContent = `${selected.length}点の確認が終了しました。読込失敗 ${failed}点。素材選択からメタデータ確認まで ${selectionToMetadataMs} ms。`;
+    status.textContent = failed ? `${selected.length}点のうち${failed}点を読み込めませんでした。` : `${selected.length}点を読み込みました。`;
     details.disabled = false;
-    download.disabled = false;
+    exportPanel.hidden = false;
   });
 
-  clear.addEventListener('click', reset);
+  clear.addEventListener('click', () => {
+    reset();
+    filesInput.focus();
+  });
   download.addEventListener('click', () => {
     const includeDetails = details.checked;
     const report = {

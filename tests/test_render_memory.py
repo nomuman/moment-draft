@@ -11,7 +11,7 @@ import av
 import numpy as np
 from PIL import Image
 
-from moment_draft.media import Cancelled, render
+from moment_draft.media import Cancelled, render, verify_output
 from moment_draft.timeline import EditPlan, Scene, Source
 
 
@@ -29,6 +29,8 @@ class RenderMemoryTests(unittest.TestCase):
                         "-f", "lavfi", "-i", "color=c=green:s=48x96:r=60:d=2",
                         "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=4",
                         "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]", "-map", "2:a",
+                        "-metadata", "title=private-recording", "-metadata", "location=+01.0000+001.0000/",
+                        "-metadata:s:v", "handler_name=private-camera", "-metadata:s:a", "handler_name=private-mic",
                         "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac", str(self.video)], check=True)
         self.image = self.root / "image.png"
         Image.new("RGB", (48, 96), "red").save(self.image)
@@ -40,6 +42,20 @@ class RenderMemoryTests(unittest.TestCase):
         return {"plan": asdict(EditPlan(1, 1, tuple(scenes))),
                 "assets": [{"id": source.id, "metadata": json.dumps(asdict(source))} for source in self.sources],
                 "music": {"id": "off", "level": .2}}
+
+    def test_output_omits_original_titles_locations_and_track_names(self):
+        with av.open(str(self.video)) as source:
+            self.assertEqual(source.metadata["title"], "private-recording")
+            self.assertIn("location", source.metadata)
+            self.assertEqual(source.streams.video[0].metadata["handler_name"], "private-camera")
+            self.assertEqual(source.streams.audio[0].metadata["handler_name"], "private-mic")
+        scenes = [Scene("a", "video", "video", True, start_frame=0, end_frame=30)]
+        result = render(self.snapshot(scenes), self.paths, self.root / "work", FFMPEG, lambda: True, lambda _: None, 60)
+        with av.open(str(result)) as output:
+            self.assertNotIn("title", output.metadata)
+            self.assertNotIn("location", output.metadata)
+            for stream in output.streams:
+                self.assertNotIn("private-", stream.metadata.get("handler_name", ""))
 
     def test_uneven_scene_boundaries_preserve_frames_pts_padding_and_sound(self):
         scenes = [Scene("a", "video", "video", True, start_frame=30, end_frame=61),
@@ -89,6 +105,7 @@ class RenderMemoryTests(unittest.TestCase):
         for boundary in range(1, 20):
             offset = boundary * 7 * 1600
             self.assertGreater(np.abs(sound[offset - 480:offset + 480]).mean(), .01)
+        self.assertGreater(np.abs(sound[139 * 1600:140 * 1600]).mean(), .01)
         section = sound[48000:96000]
         spectrum = np.abs(np.fft.rfft(section))
         self.assertGreater(spectrum[880], 500)
@@ -103,6 +120,14 @@ class RenderMemoryTests(unittest.TestCase):
                    lambda: not values or values[-1] < .28, values.append, 60)
         self.assertFalse((work / "output.mp4").exists())
         self.assertFalse(list(work.glob("scenes-*")))
+
+    def test_output_verification_rejects_audio_ending_before_video(self):
+        output = self.root / "short-audio.mp4"
+        subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", str(self.video),
+                        "-vf", "scale=1280:720,fps=30", "-af", "atrim=end_sample=189600",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2", "-c:a", "aac", str(output)], check=True)
+        with self.assertRaisesRegex(ValueError, "音声長"):
+            verify_output(output, 120)
 
 
 if __name__ == "__main__":

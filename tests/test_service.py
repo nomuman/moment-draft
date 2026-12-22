@@ -41,6 +41,15 @@ class ServiceTests(unittest.TestCase):
         self.project = self.call("/api/projects", {}).json["id"]
         self.base = f"/api/projects/{self.project}"
 
+    def test_editor_cover_is_available_without_allowing_other_images(self):
+        with self.client.get("/static/ferry.webp", base_url=ORIGIN) as cover:
+            self.assertEqual(cover.status_code, 200)
+            self.assertEqual(cover.mimetype, "image/webp")
+            with Image.open(io.BytesIO(cover.data)) as image:
+                self.assertEqual(image.size, (1200, 800))
+                self.assertFalse(image.getexif())
+        self.assertEqual(self.client.get("/static/other.webp", base_url=ORIGIN).status_code, 404)
+
     def call(self, path, data=None, method=None, headers=None, client=None, csrf=True):
         kwargs = {"base_url": ORIGIN, "headers": {"Origin": ORIGIN, **(headers or {})}}
         if data is not None:
