@@ -168,21 +168,22 @@ async function switchProject(id) {
 function drawIntro() {
   const compact = Boolean(project || waiting.size);
   $("intro").classList.toggle("compact", compact);
-  if (compact) $("title").textContent = project ? `${dateTime(project.created)} の作品` : "新しい作品";
+  if (compact) $("title").textContent = project ? dateTime(project.created) : "新しい作品";
   else if (!$("title").querySelector("br")) $("title").replaceChildren("旅の写真と動画を", node("br"), "一本にまとめる");
   $("choose-label").textContent = compact ? "素材を追加" : "写真・動画を選ぶ";
   $("selection").hidden = $("send-actions").hidden = uploading || !waiting.size;
   $("selection-summary").textContent = `${waiting.size}点 · ${bytes([...waiting.keys()].reduce((sum, file) => sum + file.size, 0))}`;
   $("send").textContent = project?.plan ? "この作品に送信する" : "送信して初案を作る";
-  $("cookie").hidden = compact && !waiting.size;
-  $("storage-title").parentElement.classList.toggle("deadline", Boolean(project && !waiting.size));
-  $("privacy").hidden = compact && !waiting.size;
-  $("storage-title").textContent = project && !waiting.size ? "保存期限" : "素材の保存";
+  const deadline = Boolean(project && !waiting.size);
+  $("storage").hidden = !compact;
+  $("storage").classList.toggle("deadline", deadline);
+  $("privacy").hidden = $("cookie").hidden = deadline;
+  $("storage-title").textContent = deadline ? "保存期限" : "送信と保存";
   const { max_assets, asset_bytes, project_bytes, retention_seconds } = session.limits;
   $("limits").textContent = `1作品${max_assets}点まで · 1点 ${bytes(asset_bytes)} · 合計 ${bytes(project_bytes)}`;
   $("expiry").textContent = project
-    ? `${dateTime(project.expires)}まで。編集で延長されません。`
-    : `作成日から${retention_seconds / 86400}日間保存します。編集しても期限は延びません。`;
+    ? `${dateTime(project.expires)}まで（延長なし）`
+    : `作成日から${retention_seconds / 86400}日間（編集による延長なし）`;
 }
 function stage(files) {
   if (busy || !files.length) return;
@@ -441,7 +442,8 @@ function drawScenes() {
 
   $("duration").textContent = `${project.plan.scenes.filter((scene) => scene.included).length}場面 · ${seconds(frames)}秒`;
   $("music").value = project.music.id;
-  $("music-description").textContent = catalog.find((track) => track.id === project.music.id)?.description || "元の動画の音だけを残します。写真・無音動画の場面は無音です。";
+  const music = catalog.find((track) => track.id === project.music.id);
+  $("music-description").textContent = music ? `${music.description} ${music.license}` : "元の動画の音だけを使います。";
   $("scenes").replaceChildren(...project.plan.scenes.map((scene, index) => {
     const card = node("div", undefined, `scene${scene.included ? "" : " excluded"}`);
     card.setAttribute("role", "group");
@@ -452,7 +454,7 @@ function drawScenes() {
     const included = node("input"); included.type = "checkbox"; included.checked = scene.included;
     included.addEventListener("change", () => edit({ kind: included.checked ? "include" : "exclude", scene_id: scene.id }).catch((error) => { included.checked = scene.included; editNotice(error.message); }));
     label.append(included, document.createTextNode(` 場面 ${index + 1} を採用`)); card.append(label);
-    card.append(node("p", `${asset.name} · ${scene.kind === "image" ? `${seconds(scene.duration_frames)}秒表示` : `${seconds(scene.start_frame)}〜${seconds(scene.end_frame)}秒を使用`}`, "source-caption"));
+    card.append(node("p", `${asset.name} · ${scene.kind === "image" ? `${seconds(scene.duration_frames)}秒表示` : `${seconds(scene.start_frame)}〜${seconds(scene.end_frame)}秒`}`, "source-caption"));
     const alternatives = project.candidates.filter((candidate) => candidate.id !== scene.candidate_id);
     if (alternatives.length) {
       const select = node("select");

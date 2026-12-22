@@ -28,7 +28,7 @@ jobs:
       - name: Install native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y ffmpeg
+          sudo apt-get install --no-install-recommends -y ffmpeg build-essential libjpeg-dev libwebp-dev zlib1g-dev
           python -m pip install -r requirements.txt -r experiments/editor/requirements-test.txt
       - name: Test synthetic media and service behavior
         run: python -m unittest discover -s tests -v

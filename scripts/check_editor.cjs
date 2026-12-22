@@ -43,6 +43,36 @@ async function startService(t) {
 }
 
 for (const engine of [chromium, webkit]) {
+  test(`${engine.name()}: the trial form distinguishes a wait from an incorrect code`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 320, height: 568 } });
+    const root = "http://127.0.0.1/";
+    await page.route("**/*", (route) => route.abort());
+    for (const suffix of ["html", "js", "css"]) {
+      const file = `admission.${suffix}`;
+      await page.route(root + (suffix === "html" ? "" : "static/" + file),
+        (route) => route.fulfill({ path: "moment_draft/static/" + file }));
+    }
+    await page.route(root + "api/admission", (route) => route.fulfill({
+      status: 429, headers: { "Retry-After": "30" }, json: {},
+    }));
+    await page.goto(root);
+    const input = page.getByLabel("アクセスコード");
+    const submit = page.getByRole("button", { name: "開く" });
+    await input.fill("sample");
+    await submit.click();
+    await page.getByText(/30秒/).waitFor({ timeout: 2500 });
+    assert.equal(await input.getAttribute("aria-invalid"), null);
+    assert.ok(await submit.isEnabled());
+    await page.route(root + "api/admission", (route) => route.fulfill({ status: 401, json: {} }));
+    await submit.click();
+    await page.locator("#code[aria-invalid=true]").waitFor({ timeout: 2500 });
+    assert.ok(await input.evaluate((field) => field === document.activeElement));
+    assert.ok(await input.evaluate((field) => field.getBoundingClientRect().right <= innerWidth));
+    assert.ok(await submit.isEnabled());
+  });
+
   test(`${engine.name()}: local review, two edits and download`, async (t) => {
     const { origin, clip, dir } = await startService(t);
     const browser = await engine.launch();
@@ -56,19 +86,36 @@ for (const engine of [chromium, webkit]) {
     await page.goto(origin);
     const ready = () => page.locator("#files:enabled").waitFor({ state: "attached" });
     await ready();
+    const privacy = page.locator("#privacy");
+    const retention = page.locator("#expiry");
+    assert.ok(await privacy.isHidden());
+    assert.ok(await retention.isHidden());
+    assert.match(await page.locator("#local-check").innerText(), /送信されません/);
+    assert.ok(await page.locator("#formats").isHidden());
+    await page.getByText("対応形式と上限", { exact: true }).press("Enter");
+    assert.match(await page.locator("#formats").innerText(), /SDR/);
+    assert.match(await page.locator("#limits").innerText(), /100点/);
     await page.locator("#files").setInputFiles(clip);
     await page.locator("#staged li").waitFor();
-    assert.match(await page.locator("#expiry").innerText(), /2日間/);
+    assert.ok(await privacy.isVisible());
+    assert.match(await privacy.innerText(), /撮影場所/);
+    assert.ok(await retention.isVisible());
+    assert.match(await retention.innerText(), /2日間/);
     await page.locator('a[href="#storage-title"]').click();
     assert.equal(await page.evaluate(() => document.activeElement.id), "storage-title");
     assert.deepEqual(writes, []);
     await page.locator("#clear").click();
+    assert.ok(await privacy.isHidden());
+    assert.ok(await retention.isHidden());
     await page.locator("#files").setInputFiles(clip);
     await page.locator("#send").waitFor();
     assert.deepEqual(writes, []);
     await page.locator("#send").click();
     const link = page.locator("#download");
     await link.waitFor({ timeout: 90000 });
+    assert.ok(await privacy.isHidden());
+    assert.ok(await retention.isVisible());
+    assert.match(await retention.innerText(), /まで/);
     assert.equal(writes.filter((method) => method === "PUT").length, 1);
     const trims = page.locator(".trim");
     const start = trims.first().locator("input").first();
@@ -116,6 +163,9 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await page.locator("#render").isEnabled(), true);
     await page.locator("#render").click();
     await link.waitFor({ timeout: 90000 });
+    assert.ok(await privacy.isHidden());
+    assert.ok(await retention.isVisible());
+    assert.match(await retention.innerText(), /まで/);
     const pending = page.waitForEvent("download");
     await link.click();
     const output = join(dir, "download.mp4");

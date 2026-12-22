@@ -1,6 +1,7 @@
 const form = document.querySelector("#admission");
 const code = document.querySelector("#code");
 const button = form.querySelector("button");
+const label = button.textContent;
 const status = document.querySelector("#status");
 
 form.addEventListener("submit", async (event) => {
@@ -20,17 +21,19 @@ form.addEventListener("submit", async (event) => {
     const result = await response.json();
     if (!response.ok || result.admitted !== true) {
       const retry = response.headers.get("Retry-After");
-      status.textContent = retry ? `${retry}秒ほど待ってから、もう一度お試しください。` : result.error || "アクセスコードを確認してください。";
-      code.setAttribute("aria-invalid", "true");
-      code.focus();
+      status.textContent = retry ? `${retry}秒後にもう一度お試しください。` : result.error || "アクセスコードを確認してください。";
+      if (response.status === 400 || response.status === 401 || response.status === 413) {
+        code.setAttribute("aria-invalid", "true");
+        code.focus();
+      }
       return;
     }
     code.value = "";
     location.replace("/");
   } catch {
-    status.textContent = "接続できません。通信環境を確認し、もう一度お試しください。";
+    status.textContent = "接続できません。通信を確認してください。";
   } finally {
     button.disabled = false;
-    button.textContent = "試用をはじめる";
+    button.textContent = label;
   }
 });

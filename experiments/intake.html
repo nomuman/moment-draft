@@ -61,8 +61,8 @@
 <main>
   <header>
     <h1>写真と動画の読み込みテスト</h1>
-    <p>写真の向きや動画の音を確かめ、好きな場面をJPEGに切り出せます。</p>
-    <p class="muted">合計100点まで。素材はブラウザ内で処理し、外部に送りません。</p>
+    <p>動画から好きな場面をJPEGに切り出せます。</p>
+    <p class="muted">100点まで。素材は外部に送りません。</p>
   </header>
   <div class="actions">
     <label class="picker">写真・動画を選ぶ<input id="files" type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.m4v" aria-label="写真・動画を選ぶ"></label>
@@ -74,9 +74,9 @@
   <div id="export" hidden>
     <label class="privacy">
       <input type="checkbox" id="include-details" autocomplete="off" aria-describedby="export-help" disabled>
-      今回だけファイル名・保存日時・ブラウザ情報も記録する
+      今回だけファイル名・保存日時・ブラウザ情報も含める
     </label>
-    <p class="muted" id="export-help">通常は番号で記録します。画像や動画は含めません。</p>
+    <p class="muted" id="export-help">画像や動画そのものは含みません。</p>
     <button id="download">検証結果を保存（JSON）</button>
   </div>
   <section id="assets" aria-label="選んだ素材"></section>
@@ -156,6 +156,12 @@
     });
   }
 
+  function fileSize(bytes) {
+    if (bytes < 1000) return `${bytes} B`;
+    if (bytes < 1000000) return `${Number((bytes / 1000).toFixed(1))} kB`;
+    return `${Number((bytes / 1000000).toFixed(2))} MB`;
+  }
+
   function text(tag, value, parent) {
     const node = document.createElement(tag);
     node.textContent = value;
@@ -172,7 +178,7 @@
     const article = document.createElement('article');
     assets.append(article);
     text('h2', `${record.id}. ${file.name}`, article);
-    text('p', `${kind === 'video' ? '動画' : kind === 'image' ? '写真' : '種類不明'} · ${(file.size / 1000000).toFixed(2)} MB`, article);
+    text('p', `${kind === 'video' ? '動画' : kind === 'image' ? '写真' : '種類不明'} · ${fileSize(file.size)}`, article);
     const result = text('p', '読込中…', article);
     try {
       if (kind === 'unknown') throw new Error('写真・動画の形式を確認できませんでした。');
@@ -287,7 +293,7 @@
       if (count) parts.push(`${label} ${count}点`);
     }
     const bytes = selected.reduce((sum, file) => sum + file.size, 0);
-    parts.push(`${(bytes / 1000000).toFixed(2)} MB`);
+    parts.push(fileSize(bytes));
     if (videoSeconds) parts.push(`動画の長さ ${videoSeconds.toFixed(2)}秒`);
     parts.push(`読み込み ${selectionToMetadataMs} ms`);
     summary.textContent = parts.join(' · ');

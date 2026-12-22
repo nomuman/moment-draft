@@ -8,12 +8,11 @@
 <main>
   <header>
     <h1>写真と動画の並びを試す</h1>
-    <p>選んだ順に場面を並べます。場面を差し替えたり、前後を切ったりして、プレビューを更新できます。</p>
-    <p class="muted">起動時に指定したフォルダーから選んでください。PC内の原本を使います。</p>
+    <p>起動時に指定したフォルダーから選んでください。</p>
   </header>
   <section class="selection" aria-label="素材の選択">
     <label class="picker">素材を選ぶ<input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime,.mov,.m4v" aria-label="写真と動画を選ぶ"></label>
-    <span class="muted">1〜100点。選択順から最大12場面を使います。</span>
+    <span class="muted">100点まで。選んだ順に最大12場面。</span>
   </section>
   <p id="status" role="status"></p>
   <p id="error" role="alert"></p>

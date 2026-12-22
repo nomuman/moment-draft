@@ -31,6 +31,9 @@ for (const engine of [chromium, webkit]) {
     await page.locator("#files").setInputFiles(files);
     await page.getByRole("button", { name: "確認用画像を抽出" }).click();
     await page.locator("img.frame").waitFor();
+    const sizes = await page.locator("#assets article p:first-of-type").allTextContents();
+    assert.match(sizes[1], /4 B$/);
+    assert.doesNotMatch(await page.locator("#summary").innerText(), /0\.00 MB/);
     const saving = page.waitForEvent("download");
     await page.getByRole("link", { name: "JPEGを保存" }).click();
     const frame = await saving;

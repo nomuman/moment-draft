@@ -18,7 +18,7 @@ python3 -m venv .venv
 
 単一ローカル利用者用の一時実験で、作業状態はサーバー再起動後に復元されない。認証、公開運用、クラウド保存、決済、7日後の削除は実装していない。別のフォルダーや別の形式を試すときは、サーバーを明示的に起動し直す。
 
-テストにはPythonの標準 `unittest`、Pillow、NumPyを使う。`EDITOR_FFMPEG` でテスト用FFmpegのパスを指定する。
+テストにはPythonの標準 `unittest`、Pillow、NumPyを使う。PillowのビルドにはCコンパイラとPython・JPEG・WebP・zlibの開発用ヘッダーが必要。`EDITOR_FFMPEG` でテスト用FFmpegのパスを指定する。
 
 ```sh
 .venv/bin/pip install -r experiments/editor/requirements-test.txt
