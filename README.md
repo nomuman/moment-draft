@@ -1,14 +1,16 @@
 # moment-draft
 
-旅の写真と動画を選ぶと、最長60秒の初案ができます。残したい場面だけを選び、動画の前後を切って、元の音にBGMを重ねたMP4を保存できます。
+旅の写真と動画から、最長60秒のMP4を作ります。初案を見て、残す場面とBGMを選びます。
 
 ![港の写真を3秒、電車の動画を6秒と2秒に分けて並べた編集画面](docs/editor.png)
 
-港の写真が3秒、電車の動画が8秒で、初案は11秒です。場面2の開始を1秒に、場面3の終了を7.5秒に変えると、合計9.5秒になります。
+上の例は写真3秒と動画8秒で、合計11秒。場面2の開始を1秒、場面3の終了を7.5秒にすると、9.5秒に縮まります。
 
 ## 手元で試す
 
-[試用版](https://github.com/nomuman/moment-draft/tree/feat/service-ready)は `feat/service-ready` にあります。Python 3.11 と FFmpeg 7.1 を使い、素材を保存した後も10 GiB以上の空きを確保してください。
+[動画編集の試用版](https://github.com/nomuman/moment-draft/tree/feat/service-ready)は別ブランチにあります。[素材の読み込みテスト](https://github.com/nomuman/moment-draft/blob/feat/service-ready/experiments/intake.html)だけなら、HTMLをダウンロードしてブラウザで開けます。
+
+編集には Python 3.11 と FFmpeg 7.1 を使います。素材を保存した後も10 GiB以上の空きを確保してください。
 
 ```sh
 git clone --single-branch --branch feat/service-ready https://github.com/nomuman/moment-draft.git
