@@ -2,15 +2,15 @@
 
 **[6秒を選ぶ / Download the six-second editor](https://github.com/nomuman/moment-draft/raw/refs/heads/main/seconds.html)**
 
-Open the downloaded HTML offline. Pause your own video on a moment worth keeping. Slide between anticipation and aftermath. Save three stills with their timestamps as one PNG.
+Open the downloaded HTML offline. Pause your own video on a moment worth keeping. Preview the cut silently. Try the opposite extreme without moving the original playhead. Save three stills with their timestamps as one PNG.
 
-保存したHTMLをブラウザで開き、手元の動画で「この一瞬を残す」を押します。振り向くまでを見せるか、そのあとの余韻を残すか。真ん中の一枚を固定したまま、前後あわせて最長6秒の案を比べられます。動画の送信はありません。保存したPNGには顔や場所も写ります。
+保存したHTMLをブラウザで開き、手元の動画で「この一瞬を残す」を押します。振り向くまでを見せるか、そのあとの余韻を残すか。真ん中の一枚を固定したまま、前後あわせて最長6秒の案を比べられます。「この区間を無音で試写」で動きを確かめ、「前寄り・後寄りを切り替える」で両端の案を行き来できます。短い動画など区間が一つしかないときは切り替えできません。動画の送信はありません。保存したPNGには顔や場所も写ります。
 
 ## MP4に書き出すには
 
 旅の写真と動画を選ぶと、最長60秒の初案ができます。場面を候補と差し替え、前後を切り、BGMを選んで、最長120秒のMP4に書き出せます。
 
-このブランチの[6秒の見本作り](seconds.html)は静止画の比較用です。[製品方針](PRODUCT.md)に沿って動画を編集するには[試用版](https://github.com/nomuman/moment-draft/tree/feat/service-ready)を使います。
+このブランチの[6秒の見本作り](seconds.html)は無音の試写と静止画の比較用です。[製品方針](PRODUCT.md)に沿って動画を編集するには[試用版](https://github.com/nomuman/moment-draft/tree/feat/service-ready)を使います。
 
 ![港の写真を3秒、電車の動画を6秒と2秒に分けて並べた編集画面](docs/editor.png)
 
