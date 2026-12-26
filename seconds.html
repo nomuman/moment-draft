@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Six seconds · この一瞬の前と後</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f4ea;color:#232c2b;margin:0;font:16px/1.6 system-ui,sans-serif}
+main{width:min(92%,820px);margin:4vh auto}h1{font-size:clamp(23px,4.6vw,40px);line-height:1.3;letter-spacing:-.03em}p{margin:.7em 0}
+header,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font-weight:700;color:#6a482d;letter-spacing:.08em;font-size:.85em}
+button,input{min-height:44px;font:inherit;max-width:100%;cursor:pointer}
+button{color:inherit;background:transparent;border:1px solid #898f89;border-radius:7px;padding:.55em .9em}
+button:disabled{opacity:.5;cursor:default}button.primary{background:#104b41;color:#fff}
+video{width:100%;display:block;max-height:42vh;background:#182222;border-radius:6px;margin:10px 0}
+canvas{width:100%;display:block;height:auto}#marks{display:grid;grid-template-columns:repeat(3,1fr);margin:.5em 0;text-align:center;font:14px monospace}
+#marks time:nth-child(2){color:#99411c;font-weight:700}
+input[type=range]{width:100%;accent-color:#a24922}#error{color:#93291d}
+#status{min-height:1.6em;font-weight:600}small{color:#495954}#end{border-top:1px solid #ccc8b8;margin-top:1em;padding:1em 0}
+[hidden]{display:none!important}
+</style></head><body><main>
+<header>01 / MOMENT DRAFT <button id="lang">日本語</button></header>
+<h1 data-en="Which second would you miss?" data-ja="この一瞬だけは、外せない。"></h1>
+<p data-en="Choose a local video. Pause on a glance or a passing landmark. Keep that frame and decide how much of the six seconds should come before it." data-ja="旅の動画を選んで、誰かが振り向いた瞬間に止めてください。その一瞬を残して、前と後のどちらに6秒を使うか選べます。"></p>
+<small data-en="Nothing is uploaded. Only the stills you choose to download leave this page." data-ja="送信しません。保存を押したときだけ3枚の静止画を一つの画像にします。"></small>
+<p><input id="file" type="file" accept="video/*" aria-label="Video / 動画"></p>
+<video controls playsinline muted preload="auto" hidden></video>
+<div class="bar"><button class="primary" id="pin" disabled data-en="Keep this moment" data-ja="この一瞬を残す"></button>
+<button id="reset" data-en="Clear" data-ja="取り消して消す"></button></div>
+<div id="error" role="alert"></div>
+<section id="edit" hidden>
+<p class="bar"><span data-en="See it coming" data-ja="振り向くまで"></span><span data-en="Stay a little longer" data-ja="そのあとの余韻"></span></p>
+<input type="range" min="0" max="100" value="50" id="bias" aria-label="Before or after / 前か後か">
+<div id="status" aria-live="polite"></div>
+<canvas id="strip" width="1500" height="390" role="img" aria-label="Start, chosen frame, end / 開始、選んだ瞬間、終わり"></canvas>
+<div id="marks"><time></time><time></time><time></time></div>
+<small data-en="Seconds from the original. Left and right are preview frames just inside the cut. Dragging changes the cut, never your chosen moment." data-ja="数字は元動画の秒数です。両端は区間内の見本です。スライダーを動かしても、選んだ瞬間はずれません。"></small>
+</section>
+<div id="end"><button id="save" disabled data-ja="3枚をまとめてPNGで保存" data-en="Save the three stills as PNG"></button>
+<p><small data-en="Anyone who sees the PNG can see the people and places in it. No source filename or audio is included." data-ja="保存画像には顔や場所が写ります。ファイル名や音声は入りません。"></small></p></div>
+</main><script>
+const $=id=>document.getElementById(id),player=document.querySelector('video');
+const strip=$('strip'),ctx=strip.getContext('2d'),times=[...document.querySelectorAll('time')];
+let ja=navigator.language.startsWith('ja'), url='',capture,request=0,timer,point,range,issue=false;
+function translate(){
+  document.documentElement.lang=ja?'ja':'en';
+  for(const el of document.querySelectorAll('[data-en]'))el.textContent=ja?el.dataset.ja:el.dataset.en;
+  $('lang').textContent=ja?'English':'日本語';
+  $('error').textContent=issue?(ja?'映像を読み取れません。別の動画を試してください。':'Cannot read this clip. Try a different video.'):'';
+  $('status').textContent=range?range+(ja?' 秒を使う':' s from source'):($('edit').hidden?'':ja?'コマを探しています…':'Finding frames…');
+}
+function cancel(){
+  request++;clearTimeout(timer);
+  if(capture){capture.removeAttribute('src');capture.load();capture=null}
+  $('save').disabled=true;range='';ctx.clearRect(0,0,strip.width,strip.height);
+  times.forEach(el=>{el.textContent='';delete el.dataset.t});
+}
+function clear(){
+  cancel();issue=false;point=undefined;player.hidden=true;$('pin').disabled=true;$('edit').hidden=true;
+  player.onloadeddata=player.onerror=null;player.removeAttribute('src');player.load();
+  if(url)URL.revokeObjectURL(url);url='';$('bias').value=50;translate();
+}
+function fail(){cancel();issue=true;$('edit').hidden=true;$('pin').disabled=true;translate()}
+$('file').onchange=()=>{
+  const file=$('file').files[0];if(!file)return;
+  clear();
+  player.onloadeddata=()=>{
+    if(!Number.isFinite(player.duration)||player.duration<=0||!player.videoWidth)return fail();
+    player.hidden=false;$('pin').disabled=false;
+  };
+  player.onerror=fail;
+  player.src=url=URL.createObjectURL(file);
+};
+function compose(){
+  cancel();const id=request;
+  $('edit').hidden=false;translate();
+  const duration=player.duration,length=Math.min(duration,6);
+  const slack=Math.min(.05,duration/4);
+  const first=Math.min(duration-length,Math.max(0,point-length+slack)),last=Math.min(duration-length,Math.max(0,point-slack));
+  const start=first+(last-first)*Number($('bias').value)/100,end=start+length;
+  $('bias').disabled=last-first<.001;
+  const frames=[Math.min(point,start+slack/2),point,Math.max(point,end-slack/2)];
+  timer=setTimeout(()=>{
+    if(id!==request)return;
+    const v=capture=document.createElement('video');
+    v.muted=true;v.playsInline=true;v.preload='auto';
+    let index=0;
+    v.onerror=()=>{if(id===request)fail()};
+    v.onloadedmetadata=()=>{if(id===request)v.currentTime=frames[0]};
+    v.onseeked=()=>{
+      if(id!==request)return;
+      const k=Math.min(480/v.videoWidth,310/v.videoHeight);
+      const w=v.videoWidth*k,h=v.videoHeight*k;
+      ctx.fillStyle='#172827';ctx.fillRect(index*500,0,500,390);
+      ctx.drawImage(v,index*500+(500-w)/2,10+(310-h)/2,w,h);
+      const time=frames[index].toFixed(3);
+      ctx.fillStyle=index===1?'#ffb37e':'#faf4df';ctx.font='26px monospace';
+      ctx.fillText((index===1?'* ':'')+time+' s',16+index*500,363);
+      times[index].textContent=time;times[index].dataset.t=time;
+      if(++index<3){v.currentTime=frames[index];return}
+      v.onseeked=v.onerror=null;v.removeAttribute('src');v.load();capture=null;
+      range=start.toFixed(3)+' – '+end.toFixed(3);translate();$('save').disabled=false;
+    };
+    v.src=url;
+  },130);
+}
+$('pin').onclick=()=>{
+  player.pause();
+  point=Math.min(player.currentTime,player.duration-Math.min(.01,player.duration/4));compose();
+};
+$('bias').oninput=compose;
+$('reset').onclick=()=>{clear();$('file').value=''};
+$('lang').onclick=()=>{ja=!ja;translate()};
+$('save').onclick=()=>{
+  const id=request;
+  strip.toBlob(blob=>{
+    if(!blob||id!==request)return;
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='moments.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  });
+};
+translate();
+</script></body></html>
