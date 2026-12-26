@@ -30,6 +30,10 @@ input[type=range]{width:100%;accent-color:#a24922}#error{color:#93291d}
 <p class="bar"><span data-en="See it coming" data-ja="振り向くまで"></span><span data-en="Stay a little longer" data-ja="そのあとの余韻"></span></p>
 <input type="range" min="0" max="100" value="50" id="bias" aria-label="Before or after / 前か後か">
 <div id="status" aria-live="polite"></div>
+<div class="bar"><button id="preview" disabled></button>
+<button id="opposite" data-en="Try the other extreme" data-ja="前寄り・後寄りを切り替える" disabled></button></div>
+<video id="cut" hidden muted playsinline aria-label="Silent preview / 無音プレビュー"></video>
+<p id="notice" role="status"></p>
 <canvas id="strip" width="1500" height="442" role="img" aria-label="Start, chosen frame, end / 開始、選んだ瞬間、終わり"></canvas>
 <div id="marks"><time></time><time></time><time></time></div>
 <small data-en="Seconds from the original. Left and right are preview frames just inside the cut. Dragging changes the cut, never your chosen moment." data-ja="数字は元動画の秒数です。両端は区間内の見本です。スライダーを動かしても、選んだ瞬間はずれません。"></small>
@@ -40,7 +44,46 @@ input[type=range]{width:100%;accent-color:#a24922}#error{color:#93291d}
 const $=id=>document.getElementById(id),player=document.querySelector('video');
 const strip=$('strip'),ctx=strip.getContext('2d'),times=[...document.querySelectorAll('time')];
 let ja=navigator.language.startsWith('ja'), url='',capture,request=0,timer,point,range,issue=false;
+const cut=$('cut');
+let windowStart,windowEnd,previewId=0,playing=false,watch,blocked=false;
+function previewLabel(){
+  $('preview').textContent=playing?(ja?'試写を止める':'Stop preview'):(ja?'この区間を無音で試写':'Preview this cut · muted');
+  $('notice').textContent=blocked?(ja?'試写できません。元の動画でご確認ください。':'Preview unavailable. Check the original clip.'):'';
+}
+function stopPreview(){
+  previewId++;cancelAnimationFrame(watch);
+  playing=false;blocked=false;
+  cut.pause();cut.hidden=true;
+  cut.onended=cut.onerror=null;
+  if(cut.hasAttribute('src')){cut.removeAttribute('src');cut.load()}
+  previewLabel();
+}
+$('preview').onclick=async()=>{
+  if(playing){stopPreview();return}
+  player.pause();
+  const id=++previewId;
+  playing=true;blocked=false;previewLabel();
+  const error=()=>{
+    if(id===previewId){stopPreview();blocked=true;previewLabel()}
+  };
+  cut.onended=stopPreview;
+  cut.onerror=error;
+  cut.src=url;cut.currentTime=windowStart;
+  cut.hidden=false;
+  const tick=()=>{
+    if(id!==previewId)return;
+    if(cut.currentTime>=windowEnd){stopPreview();return}
+    watch=requestAnimationFrame(tick);
+  };
+  try{await cut.play();tick()}catch{error()}
+};
+player.addEventListener('play',()=>{if(playing)stopPreview()});
+$('opposite').onclick=()=>{
+  $('bias').value=Number($('bias').value)<50?100:0;
+  compose();
+};
 function translate(){
+  previewLabel();
   document.documentElement.lang=ja?'ja':'en';
   for(const el of document.querySelectorAll('[data-en]'))el.textContent=ja?el.dataset.ja:el.dataset.en;
   $('lang').textContent=ja?'English':'日本語';
@@ -48,6 +91,7 @@ function translate(){
   $('status').textContent=range?range+(ja?' 秒を使う':' s from source'):($('edit').hidden?'':ja?'コマを探しています…':'Finding frames…');
 }
 function cancel(){
+  stopPreview();$('preview').disabled=$('opposite').disabled=true;
   request++;clearTimeout(timer);
   if(capture){capture.removeAttribute('src');capture.load();capture=null}
   $('save').disabled=true;range='';ctx.clearRect(0,0,strip.width,strip.height);
@@ -100,6 +144,8 @@ function compose(){
       range=start.toFixed(3)+' – '+end.toFixed(3);
       ctx.fillStyle='#172827';ctx.fillRect(0,390,1500,52);
       ctx.fillStyle='#faf4df';ctx.fillText('CUT   '+range+' s',16,425);
+      windowStart=start;windowEnd=end;
+      $('preview').disabled=false;$('opposite').disabled=$('bias').disabled;
       translate();$('save').disabled=false;
     };
     v.src=url;
