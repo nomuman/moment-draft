@@ -30,7 +30,7 @@ input[type=range]{width:100%;accent-color:#a24922}#error{color:#93291d}
 <p class="bar"><span data-en="See it coming" data-ja="振り向くまで"></span><span data-en="Stay a little longer" data-ja="そのあとの余韻"></span></p>
 <input type="range" min="0" max="100" value="50" id="bias" aria-label="Before or after / 前か後か">
 <div id="status" aria-live="polite"></div>
-<canvas id="strip" width="1500" height="390" role="img" aria-label="Start, chosen frame, end / 開始、選んだ瞬間、終わり"></canvas>
+<canvas id="strip" width="1500" height="442" role="img" aria-label="Start, chosen frame, end / 開始、選んだ瞬間、終わり"></canvas>
 <div id="marks"><time></time><time></time><time></time></div>
 <small data-en="Seconds from the original. Left and right are preview frames just inside the cut. Dragging changes the cut, never your chosen moment." data-ja="数字は元動画の秒数です。両端は区間内の見本です。スライダーを動かしても、選んだ瞬間はずれません。"></small>
 </section>
@@ -97,7 +97,10 @@ function compose(){
       times[index].textContent=time;times[index].dataset.t=time;
       if(++index<3){v.currentTime=frames[index];return}
       v.onseeked=v.onerror=null;v.removeAttribute('src');v.load();capture=null;
-      range=start.toFixed(3)+' – '+end.toFixed(3);translate();$('save').disabled=false;
+      range=start.toFixed(3)+' – '+end.toFixed(3);
+      ctx.fillStyle='#172827';ctx.fillRect(0,390,1500,52);
+      ctx.fillStyle='#faf4df';ctx.fillText('CUT   '+range+' s',16,425);
+      translate();$('save').disabled=false;
     };
     v.src=url;
   },130);

@@ -40,6 +40,7 @@ test('a cut includes the chosen moment at the start, middle and end of a clip',a
       const [download]=await Promise.all([page.waitForEvent('download'),page.click('#save')]);
       const png=await fs.readFile(await download.path());
       assert.equal(png.toString('ascii',1,4),'PNG');
+      assert.equal(png.readUInt32BE(20),442);
       assert.ok(!png.includes(Buffer.from('trip-')));
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.click('#reset');
