@@ -10,7 +10,7 @@ test('a cut includes the chosen moment at the start, middle and end of a clip',a
   const dir=await fs.mkdtemp(join(os.tmpdir(),'seconds-'));
   const browser=await chromium.launch();
   try{
-    const page=await browser.newPage({offline:true,viewport:{width:320,height:720}});
+    const page=await browser.newPage({offline:true,locale:'en',viewport:{width:320,height:720}});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(6000);
     await page.goto(pathToFileURL(join(__dirname,'../seconds.html')).href);
@@ -23,6 +23,8 @@ test('a cut includes the chosen moment at the start, middle and end of a clip',a
       for(const point of [0,duration/2,duration-.05]){
         await page.evaluate(t=>{document.querySelector('video').currentTime=t},point);
         await page.click('#pin');await page.waitForSelector('#save:enabled');
+        if(duration===2)assert.match(await page.innerText('#notice'),/whole clip/);
+        else if(point===0)assert.match(await page.innerText('#notice'),/middle/);
         const [a,b,c]=await page.evaluate(()=>Array.from(document.querySelectorAll('time'),el=>Number(el.dataset.t)));
         assert.ok(a<=point&&Math.abs(b-point)<.01&&c>=point-.05&&c<=duration);
         assert.ok(Math.abs(c-a-Math.min(duration,6))<.12);

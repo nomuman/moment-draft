@@ -48,7 +48,10 @@ const cut=$('cut');
 let windowStart,windowEnd,previewId=0,playing=false,watch,blocked=false;
 function previewLabel(){
   $('preview').textContent=playing?(ja?'試写を止める':'Stop preview'):(ja?'この区間を無音で試写':'Preview this cut · muted');
-  $('notice').textContent=blocked?(ja?'試写できません。元の動画でご確認ください。':'Preview unavailable. Check the original clip.'):'';
+  const fixed=range && $('bias').disabled;
+  const reason=player.duration<=6?(ja?'6秒以内なので、動画全体を使います。':'This clip fits in six seconds. The whole clip is included.'):
+    (ja?'動画の端です。中央寄りの瞬間を選ぶと、前と後を比べられます。':'Near the edge. Pick a moment closer to the middle to compare both cuts.');
+  $('notice').textContent=blocked?(ja?'試写できません。元の動画でご確認ください。':'Preview unavailable. Check the original clip.'):fixed?reason:'';
 }
 function stopPreview(){
   previewId++;cancelAnimationFrame(watch);
