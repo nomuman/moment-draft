@@ -1,6 +1,8 @@
 # moment-draft
 
-旅の写真と動画から、最長60秒のMP4を作ります。初案を見て、残す場面とBGMを選びます。
+旅の写真と動画を選ぶと、最長60秒の初案ができます。場面を候補と差し替え、前後を切り、BGMを選んで、最長120秒のMP4に書き出せます。
+
+このブランチには[製品方針](PRODUCT.md)と手順を載せています。編集するには[試用版](https://github.com/nomuman/moment-draft/tree/feat/service-ready)を使います。
 
 ![港の写真を3秒、電車の動画を6秒と2秒に分けて並べた編集画面](docs/editor.png)
 
@@ -8,9 +10,9 @@
 
 ## 手元で試す
 
-[動画編集の試用版](https://github.com/nomuman/moment-draft/tree/feat/service-ready)は別ブランチにあります。[素材の読み込みテスト](https://github.com/nomuman/moment-draft/blob/feat/service-ready/experiments/intake.html)だけなら、HTMLをダウンロードしてブラウザで開けます。
+[素材の読み込みテスト](https://github.com/nomuman/moment-draft/blob/feat/service-ready/experiments/intake.html)だけなら、HTMLをダウンロードしてブラウザで開けます。
 
-編集には Python 3.11 と FFmpeg 7.1 を使います。素材を保存した後も10 GiB以上の空きを確保してください。
+編集には Python 3.11 と FFmpeg（libx264、AAC、`-movie_timescale` 対応、7.1で確認済み）を使います。素材を保存した後も10 GiB以上の空きを確保してください。
 
 ```sh
 git clone --single-branch --branch feat/service-ready https://github.com/nomuman/moment-draft.git
@@ -22,10 +24,12 @@ python3 -m moment_draft
 ```
 
 1. [編集画面](http://127.0.0.1:8770)で写真と動画を合わせて100点まで選びます。選択だけでは送信されません。
-2. 「送信して初案を作る」を押すと、起動したサービスにファイル名と原本が届きます。最初は位置情報や人の顔が入っていない素材で試してください。
+2. 保存期限を確認して「送信して初案を作る」を押すと、起動したサービスにファイル名と原本が届きます。最初は位置情報や人の顔が入っていない素材で試してください。
 3. 動画の開始・終了を変えたら、場面ごとに「範囲を保存」を押します。「この内容で動画を作る」で編集を反映し、「MP4を保存」でダウンロードします。
 
-同じブラウザで再編集できます。保存期限は既定で作成から7日間です。Cookieを消すと作品を開けなくなります。[保存先と再開手順](https://github.com/nomuman/moment-draft/blob/feat/service-ready/README.md#保存と再開)も確認してください。
+送信が途切れたら、同じ原本を選んでもう一度送信します。確認済みの部分に続けて送れます。作成後は同じブラウザの「作品一覧」から開けます。
+
+保存期限は既定で作成から7日間です。編集しても延びません。Cookieを消すと作品を開けなくなります。[保存先と再開手順](https://github.com/nomuman/moment-draft/blob/feat/service-ready/README.md#保存と再開)も確認してください。
 
 ## 実装を読む
 
